@@ -1,31 +1,33 @@
 package com.hk.music;
 
-import android.app.*;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
 import android.content.Intent;
+import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
 
 public class MediaPlaybackService extends Service {
-    public static final String CHANNEL_ID = "hk_music_playback";
-    public static final String ACTION_UPDATE = "com.hk.music.UPDATE_NOTIF";
-    public static final String ACTION_PREV = "com.hk.music.CMD_PREV";
-    public static final String ACTION_TOGGLE = "com.hk.music.CMD_TOGGLE";
-    public static final String ACTION_NEXT = "com.hk.music.CMD_NEXT";
-    public static final String ACTION_BROADCAST_CMD = "com.hk.music.MEDIA_CMD";
+    public static final String CHANNEL_ID = "hk_music_playback_channel";
+    public static final int NOTIF_ID = 1001;
 
-    private String currentTitle = "HK Music";
+    public static final String ACTION_UPDATE = "com.hk.music.ACTION_UPDATE";
+    public static final String ACTION_PREV = "com.hk.music.ACTION_PREV";
+    public static final String ACTION_TOGGLE = "com.hk.music.ACTION_TOGGLE";
+    public static final String ACTION_NEXT = "com.hk.music.ACTION_NEXT";
+    public static final String ACTION_BROADCAST_CMD = "com.hk.music.ACTION_BROADCAST_CMD";
+
+    private String currentTitle = "HK Music Pro";
     private String currentArtist = "Ready";
     private boolean isPlaying = false;
 
     @Override
     public void onCreate() {
         super.onCreate();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "HK Music Playback", NotificationManager.IMPORTANCE_LOW);
-            ch.setShowBadge(false);
-            NotificationManager nm = getSystemService(NotificationManager.class);
-            if (nm != null) nm.createNotificationChannel(ch);
-        }
+        createNotificationChannel();
     }
 
     @Override
@@ -39,41 +41,99 @@ public class MediaPlaybackService extends Service {
                 if (a != null) currentArtist = a;
                 isPlaying = intent.getBooleanExtra("playing", false);
             } else if (ACTION_PREV.equals(action) || ACTION_TOGGLE.equals(action) || ACTION_NEXT.equals(action)) {
-                Intent cmd = new Intent(ACTION_BROADCAST_CMD);
-                cmd.setPackage(getPackageName()); // Fixes Android 13/14 notification button clicks
-                cmd.putExtra("cmd", action);
-                sendBroadcast(cmd);
+                Intent cmdIntent = new Intent(ACTION_BROADCAST_CMD);
+                cmdIntent.setPackage(getPackageName());
+                cmdIntent.putExtra("cmd", action);
+                sendBroadcast(cmdIntent);
             }
         }
-        startForeground(101, buildNotification());
+
+        Notification notification = buildNotification();
+        startForegroundWithType(notification);
         return START_STICKY;
     }
 
-    private Notification buildNotification() {
-        PendingIntent contentPI = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent prevPI = PendingIntent.getService(this, 1, new Intent(this, MediaPlaybackService.class).setAction(ACTION_PREV), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent togglePI = PendingIntent.getService(this, 2, new Intent(this, MediaPlaybackService.class).setAction(ACTION_TOGGLE), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent nextPI = PendingIntent.getService(this, 3, new Intent(this, MediaPlaybackService.class).setAction(ACTION_NEXT), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-
-        Notification.Builder b = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                ? new Notification.Builder(this, CHANNEL_ID) : new Notification.Builder(this);
-
-        b.setContentTitle(currentTitle)
-                .setContentText(currentArtist)
-                .setSmallIcon(android.R.drawable.ic_media_play)
-                .setContentIntent(contentPI)
-                .setOngoing(isPlaying)
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .addAction(android.R.drawable.ic_media_previous, "Prev", prevPI)
-                .addAction(isPlaying ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, isPlaying ? "Pause" : "Play", togglePI)
-                .addAction(android.R.drawable.ic_media_next, "Next", nextPI);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            b.setStyle(new Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2));
+    private void startForegroundWithType(Notification notification) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION;
+                }
+                startForeground(NOTIF_ID, notification, type);
+            } else {
+                startForeground(NOTIF_ID, notification);
+            }
+        } catch (Exception e) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                } else {
+                    startForeground(NOTIF_ID, notification);
+                }
+            } catch (Exception ignored) {
+                startForeground(NOTIF_ID, notification);
+            }
         }
-        return b.build();
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    CHANNEL_ID,
+                    "HK Music Playback & Live Share",
+                    NotificationManager.IMPORTANCE_LOW
+            );
+            channel.setDescription("Background audio playback and live speaker sharing");
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) {
+                manager.createNotificationChannel(channel);
+            }
+        }
+    }
+
+    private PendingIntent makeActionPendingIntent(String action, int reqCode) {
+        Intent i = new Intent(this, MediaPlaybackService.class);
+        i.setAction(action);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        return PendingIntent.getService(this, reqCode, i, flags);
+    }
+
+    private Notification buildNotification() {
+        Intent openApp = new Intent(this, MainActivity.class);
+        openApp.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            piFlags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        PendingIntent contentIntent = PendingIntent.getActivity(this, 0, openApp, piFlags);
+
+        Notification.Builder builder;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            builder = new Notification.Builder(this, CHANNEL_ID);
+        } else {
+            builder = new Notification.Builder(this);
+        }
+
+        builder.setSmallIcon(android.R.drawable.ic_media_play)
+                .setContentTitle(currentTitle)
+                .setContentText(currentArtist)
+                .setContentIntent(contentIntent)
+                .setOngoing(isPlaying)
+                .setOnlyAlertOnce(true)
+                .addAction(android.R.drawable.ic_media_previous, "Prev", makeActionPendingIntent(ACTION_PREV, 1))
+                .addAction(isPlaying ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
+                        isPlaying ? "Pause" : "Play", makeActionPendingIntent(ACTION_TOGGLE, 2))
+                .addAction(android.R.drawable.ic_media_next, "Next", makeActionPendingIntent(ACTION_NEXT, 3));
+
+        return builder.build();
     }
 
     @Override
-    public IBinder onBind(Intent intent) { return null; }
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
 }
