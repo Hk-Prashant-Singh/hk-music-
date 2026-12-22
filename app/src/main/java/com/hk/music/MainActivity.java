@@ -9,16 +9,19 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.View;
 import android.webkit.*;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 import com.google.zxing.integration.android.IntentIntegrator;
 import com.google.zxing.integration.android.IntentResult;
 import java.io.File;
-import java.net.*;
 import java.util.*;
 import org.json.*;
 
@@ -27,7 +30,11 @@ public class MainActivity extends Activity {
     private WebView ytWebView;
     private boolean ytLoaded = false;
     private PartyServer partyServer;
+    private PowerManager.WakeLock wakeLock;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
     private static final int PERM_REQ_CODE = 2001;
+    private static final int CAMERA_PERM_CODE = 2002;
 
     private final BroadcastReceiver ytReceiver = new BroadcastReceiver() {
         @Override
@@ -55,7 +62,7 @@ public class MainActivity extends Activity {
     };
 
     private String esc(String s) {
-        return s == null ? "" : s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
+        return s == null ? "" : s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", "");
     }
 
     private int dp(int val) {
@@ -65,13 +72,28 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Keep CPU awake for Lock-Screen YouTube & Local Background Playback
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "HKMusic::AudioWakeLock");
+                wakeLock.acquire();
+            }
+        } catch (Exception ignored) {}
+
         partyServer = new PartyServer(this);
         partyServer.start(8080);
 
         FrameLayout root = new FrameLayout(this);
 
-        // Main HK Music WebView
-        webView = new WebView(this);
+        // Main HK Music WebView (Background-safe)
+        webView = new WebView(this) {
+            @Override
+            protected void onWindowVisibilityChanged(int visibility) {
+                super.onWindowVisibilityChanged(View.VISIBLE);
+            }
+        };
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
@@ -91,25 +113,45 @@ public class MainActivity extends Activity {
         });
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
 
-        // Direct YouTube WebView (Right below 64dp Topbar)
-        ytWebView = new WebView(this);
+        // Direct YouTube WebView (Lock-Screen Background Play Enabled)
+        ytWebView = new WebView(this) {
+            @Override
+            protected void onWindowVisibilityChanged(int visibility) {
+                super.onWindowVisibilityChanged(View.VISIBLE);
+            }
+        };
         ytWebView.setVisibility(View.GONE);
         ytWebView.setBackgroundColor(Color.BLACK);
         WebSettings yws = ytWebView.getSettings();
         yws.setJavaScriptEnabled(true);
         yws.setDomStorageEnabled(true);
         yws.setMediaPlaybackRequiresUserGesture(false);
-        ytWebView.setWebChromeClient(new WebChromeClient());
+
+        ytWebView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onReceivedTitle(WebView view, String title) {
+                super.onReceivedTitle(view, title);
+                dispatchYtInfo(view.getUrl(), title);
+            }
+        });
+
         ytWebView.setWebViewClient(new WebViewClient() {
             @Override
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
                 super.doUpdateVisitedHistory(view, url, isReload);
                 if (url != null && (url.contains("watch?v=") || url.contains("shorts/"))) {
-                    String js = "if(window.onYtBrowserUrl){window.onYtBrowserUrl('" + esc(url) + "');}";
-                    runOnUiThread(() -> webView.evaluateJavascript(js, null));
+                    dispatchYtInfo(url, view.getTitle());
+                    // Re-fetch title after SPA renders video title
+                    mainHandler.postDelayed(() -> {
+                        ytWebView.evaluateJavascript("document.title", val -> {
+                            String clean = val != null ? val.replaceAll("^\"|\"$", "") : "";
+                            dispatchYtInfo(url, clean);
+                        });
+                    }, 1500);
                 }
             }
         });
+
         FrameLayout.LayoutParams ytLp = new FrameLayout.LayoutParams(-1, -1);
         ytLp.topMargin = dp(64);
         root.addView(ytWebView, ytLp);
@@ -125,6 +167,27 @@ public class MainActivity extends Activity {
         } else {
             registerReceiver(ytReceiver, ytFilter);
             registerReceiver(mediaCmdReceiver, cmdFilter);
+        }
+    }
+
+    private void dispatchYtInfo(String url, String rawTitle) {
+        if (url == null || (!url.contains("watch?v=") && !url.contains("shorts/"))) return;
+        String cleanTitle = (rawTitle != null) ? rawTitle.replace(" - YouTube", "").trim() : "YouTube Online";
+        if (cleanTitle.isEmpty() || cleanTitle.equalsIgnoreCase("YouTube")) cleanTitle = "YouTube Online";
+        String js = "if(window.onYtTrackInfo){window.onYtTrackInfo('" + esc(cleanTitle) + "','" + esc(url) + "');}";
+        runOnUiThread(() -> webView.evaluateJavascript(js, null));
+    }
+
+    private void launchQrScanner() {
+        try {
+            IntentIntegrator integrator = new IntentIntegrator(MainActivity.this);
+            integrator.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);
+            integrator.setPrompt("Scan HK Music Host QR Code");
+            integrator.setBeepEnabled(true);
+            integrator.setOrientationLocked(false);
+            integrator.initiateScan();
+        } catch (Exception e) {
+            Toast.makeText(MainActivity.this, "Scanner error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -148,19 +211,51 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void controlYouTube(String cmd) {
+            runOnUiThread(() -> {
+                if ("toggle".equals(cmd)) {
+                    ytWebView.evaluateJavascript("(function(){var v=document.querySelector('video');if(v){if(v.paused)v.play();else v.pause();}})();", null);
+                } else if ("pause".equals(cmd)) {
+                    ytWebView.evaluateJavascript("(function(){var v=document.querySelector('video');if(v&&!v.paused)v.pause();})();", null);
+                } else if ("play".equals(cmd)) {
+                    ytWebView.evaluateJavascript("(function(){var v=document.querySelector('video');if(v&&v.paused)v.play();})();", null);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void setMyName(String name) {
+            if (partyServer != null) partyServer.setMyName(name);
+        }
+
+        @JavascriptInterface
+        public void setPartyRole(String role) {
+            if (partyServer != null) partyServer.setMyRole(role);
+        }
+
+        @JavascriptInterface
         public void setHostActive(boolean active) {
             if (partyServer != null) partyServer.setHostActive(active);
         }
 
         @JavascriptInterface
+        public String getDiscoveredHosts() {
+            return partyServer != null ? partyServer.getDiscoveredHostsJson() : "[]";
+        }
+
+        @JavascriptInterface
+        public String getAdminDeviceList() {
+            return partyServer != null ? partyServer.getAdminDeviceListJson() : "[]";
+        }
+
+        @JavascriptInterface
         public void scanHostQr() {
             runOnUiThread(() -> {
-                IntentIntegrator integrator = new IntentIntegrator(MainActivity.this);
-                integrator.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);
-                integrator.setPrompt("Scan HK Music Host QR Code");
-                integrator.setBeepEnabled(true);
-                integrator.setOrientationLocked(false);
-                integrator.initiateScan();
+                if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA_PERM_CODE);
+                } else {
+                    launchQrScanner();
+                }
             });
         }
 
@@ -182,22 +277,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getHostIp() {
-            try {
-                Enumeration<NetworkInterface> en = NetworkInterface.getNetworkInterfaces();
-                while (en.hasMoreElements()) {
-                    NetworkInterface intf = en.nextElement();
-                    if (!intf.isUp() || intf.isLoopback()) continue;
-                    Enumeration<InetAddress> addrs = intf.getInetAddresses();
-                    while (addrs.hasMoreElements()) {
-                        InetAddress addr = addrs.nextElement();
-                        if (addr instanceof Inet4Address) {
-                            String ip = addr.getHostAddress();
-                            if (ip != null && (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172."))) return ip;
-                        }
-                    }
-                }
-            } catch (Exception ignored) {}
-            return "192.168.43.1";
+            return partyServer != null ? partyServer.getLocalIp() : "192.168.43.1";
         }
 
         @JavascriptInterface
@@ -241,7 +321,15 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == PERM_REQ_CODE) scanAllAudio();
+        if (requestCode == PERM_REQ_CODE) {
+            scanAllAudio();
+        } else if (requestCode == CAMERA_PERM_CODE) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                launchQrScanner();
+            } else {
+                Toast.makeText(this, "QR Scan ke liye Camera permission zaroori hai", Toast.LENGTH_SHORT).show();
+            }
+        }
     }
 
     private void scanAllAudio() {
@@ -288,6 +376,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         if (partyServer != null) partyServer.stop();
+        try { if (wakeLock != null && wakeLock.isHeld()) wakeLock.release(); } catch (Exception ignored) {}
         try { unregisterReceiver(ytReceiver); } catch (Exception ignored) {}
         try { unregisterReceiver(mediaCmdReceiver); } catch (Exception ignored) {}
     }
