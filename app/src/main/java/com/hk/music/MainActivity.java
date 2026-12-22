@@ -11,11 +11,12 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.provider.Settings;
-import android.view.Gravity;
+import android.util.TypedValue;
 import android.view.View;
 import android.webkit.*;
-import android.widget.Button;
 import android.widget.FrameLayout;
+import com.google.zxing.integration.android.IntentIntegrator;
+import com.google.zxing.integration.android.IntentResult;
 import java.io.File;
 import java.net.*;
 import java.util.*;
@@ -24,7 +25,7 @@ import org.json.*;
 public class MainActivity extends Activity {
     private WebView webView;
     private WebView ytWebView;
-    private FrameLayout ytContainer;
+    private boolean ytLoaded = false;
     private PartyServer partyServer;
     private static final int PERM_REQ_CODE = 2001;
 
@@ -57,10 +58,14 @@ public class MainActivity extends Activity {
         return s == null ? "" : s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
     }
 
+    private int dp(int val) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, val, getResources().getDisplayMetrics());
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        partyServer = new PartyServer();
+        partyServer = new PartyServer(this);
         partyServer.start(8080);
 
         FrameLayout root = new FrameLayout(this);
@@ -86,12 +91,10 @@ public class MainActivity extends Activity {
         });
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
 
-        // Normal Browser-Type YouTube Container (No Error 153)
-        ytContainer = new FrameLayout(this);
-        ytContainer.setVisibility(View.GONE);
-        ytContainer.setBackgroundColor(Color.BLACK);
-
+        // Direct YouTube WebView (Right below 64dp Topbar)
         ytWebView = new WebView(this);
+        ytWebView.setVisibility(View.GONE);
+        ytWebView.setBackgroundColor(Color.BLACK);
         WebSettings yws = ytWebView.getSettings();
         yws.setJavaScriptEnabled(true);
         yws.setDomStorageEnabled(true);
@@ -107,21 +110,11 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        ytContainer.addView(ytWebView, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout.LayoutParams ytLp = new FrameLayout.LayoutParams(-1, -1);
+        ytLp.topMargin = dp(64);
+        root.addView(ytWebView, ytLp);
 
-        Button closeYtBtn = new Button(this);
-        closeYtBtn.setText("✕ Back to HK Music");
-        closeYtBtn.setTextColor(Color.WHITE);
-        closeYtBtn.setBackgroundColor(Color.parseColor("#CCFF2A5F"));
-        FrameLayout.LayoutParams btnLp = new FrameLayout.LayoutParams(-2, -2);
-        btnLp.gravity = Gravity.BOTTOM | Gravity.END;
-        btnLp.setMargins(0, 0, 32, 48);
-        closeYtBtn.setOnClickListener(v -> ytContainer.setVisibility(View.GONE));
-        ytContainer.addView(closeYtBtn, btnLp);
-
-        root.addView(ytContainer, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
-
         webView.loadUrl("file:///android_asset/index.html");
 
         IntentFilter ytFilter = new IntentFilter(YouTubeListenerService.ACTION_YT_UPDATE);
@@ -137,13 +130,37 @@ public class MainActivity extends Activity {
 
     public class AndroidBridge {
         @JavascriptInterface
-        public void openYouTubeBrowser(String url) {
+        public void setYouTubeVisible(boolean visible, String url) {
             runOnUiThread(() -> {
-                String target = (url != null && !url.isEmpty()) ? url : "https://m.youtube.com";
-                ytContainer.setVisibility(View.VISIBLE);
-                if (!target.equals(ytWebView.getUrl())) {
-                    ytWebView.loadUrl(target);
+                if (visible) {
+                    ytWebView.setVisibility(View.VISIBLE);
+                    if (url != null && !url.isEmpty()) {
+                        if (!url.equals(ytWebView.getUrl())) ytWebView.loadUrl(url);
+                        ytLoaded = true;
+                    } else if (!ytLoaded) {
+                        ytWebView.loadUrl("https://m.youtube.com");
+                        ytLoaded = true;
+                    }
+                } else {
+                    ytWebView.setVisibility(View.GONE);
                 }
+            });
+        }
+
+        @JavascriptInterface
+        public void setHostActive(boolean active) {
+            if (partyServer != null) partyServer.setHostActive(active);
+        }
+
+        @JavascriptInterface
+        public void scanHostQr() {
+            runOnUiThread(() -> {
+                IntentIntegrator integrator = new IntentIntegrator(MainActivity.this);
+                integrator.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);
+                integrator.setPrompt("Scan HK Music Host QR Code");
+                integrator.setBeepEnabled(true);
+                integrator.setOrientationLocked(false);
+                integrator.initiateScan();
             });
         }
 
@@ -159,8 +176,8 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void syncHostState(String filePath, String stateJson) {
-            if (partyServer != null) partyServer.updateState(filePath, stateJson);
+        public void syncHostState(String contentUri, String mime, String stateJson) {
+            if (partyServer != null) partyServer.updateState(contentUri, mime, stateJson);
         }
 
         @JavascriptInterface
@@ -199,6 +216,17 @@ public class MainActivity extends Activity {
         }
     }
 
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
+        if (result != null && result.getContents() != null) {
+            String qr = esc(result.getContents());
+            runOnUiThread(() -> webView.evaluateJavascript("if(window.onQrScanned){window.onQrScanned('" + qr + "');}", null));
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
     private void checkPermissionsAndScan() {
         ArrayList<String> needed = new ArrayList<>();
         String audioPerm = (Build.VERSION.SDK_INT >= 33) ? Manifest.permission.READ_MEDIA_AUDIO : Manifest.permission.READ_EXTERNAL_STORAGE;
@@ -219,24 +247,35 @@ public class MainActivity extends Activity {
     private void scanAllAudio() {
         JSONArray arr = new JSONArray();
         Uri uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
-        String[] proj = { MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DATA };
+        String[] proj = {
+                MediaStore.Audio.Media._ID,
+                MediaStore.Audio.Media.TITLE,
+                MediaStore.Audio.Media.ARTIST,
+                MediaStore.Audio.Media.DATA,
+                MediaStore.Audio.Media.MIME_TYPE
+        };
         Cursor cursor = getContentResolver().query(uri, proj, MediaStore.Audio.Media.IS_MUSIC + "!= 0", null, MediaStore.Audio.Media.TITLE + " ASC");
         if (cursor != null) {
             while (cursor.moveToNext()) {
                 try {
-                    String title = cursor.getString(0);
-                    String artist = cursor.getString(1);
-                    String path = cursor.getString(2);
+                    long id = cursor.getLong(0);
+                    String title = cursor.getString(1);
+                    String artist = cursor.getString(2);
+                    String path = cursor.getString(3);
+                    String mime = cursor.getString(4);
+                    Uri contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
+                    String folder = "Internal Storage";
                     if (path != null) {
                         File f = new File(path);
-                        String folder = (f.getParentFile() != null) ? f.getParentFile().getName() : "Internal Storage";
-                        JSONObject obj = new JSONObject();
-                        obj.put("title", title != null ? title : f.getName());
-                        obj.put("artist", (artist != null && !artist.equals("<unknown>")) ? artist : "Local Audio");
-                        obj.put("folder", folder);
-                        obj.put("path", path);
-                        arr.put(obj);
+                        if (f.getParentFile() != null) folder = f.getParentFile().getName();
                     }
+                    JSONObject obj = new JSONObject();
+                    obj.put("title", title != null ? title : "Audio " + id);
+                    obj.put("artist", (artist != null && !artist.equals("<unknown>")) ? artist : "Local Audio");
+                    obj.put("folder", folder);
+                    obj.put("uri", contentUri.toString());
+                    obj.put("mime", mime != null ? mime : "audio/mpeg");
+                    arr.put(obj);
                 } catch (Exception ignored) {}
             }
             cursor.close();
@@ -255,9 +294,11 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (ytContainer.getVisibility() == View.VISIBLE) {
-            if (ytWebView.canGoBack()) ytWebView.goBack();
-            else ytContainer.setVisibility(View.GONE);
+        if (ytWebView.getVisibility() == View.VISIBLE && ytWebView.canGoBack()) {
+            ytWebView.goBack();
+        } else if (ytWebView.getVisibility() == View.VISIBLE) {
+            ytWebView.setVisibility(View.GONE);
+            webView.evaluateJavascript("if(window.goToPage)window.goToPage(0);", null);
         } else if (webView.canGoBack()) {
             webView.goBack();
         } else {
