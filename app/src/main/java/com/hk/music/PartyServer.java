@@ -16,40 +16,33 @@ public class PartyServer {
     private volatile boolean running = false;
     private volatile boolean hostActive = false;
     private volatile String myName = "HK User";
-    private volatile String myRole = "idle"; // "host", "join", "idle"
+    private volatile String myRole = "idle";
 
     private final ExecutorService pool = Executors.newCachedThreadPool();
 
     private static class DeviceInfo {
-        String name;
-        String ip;
+        String name, ip;
         long lastSeen;
         DeviceInfo(String name, String ip, long lastSeen) {
-            this.name = name;
-            this.ip = ip;
-            this.lastSeen = lastSeen;
+            this.name = name; this.ip = ip; this.lastSeen = lastSeen;
         }
     }
 
-    // Connected clients (actively polling /state)
     private final ConcurrentHashMap<String, DeviceInfo> activeClients = new ConcurrentHashMap<>();
-    // All devices on same network that have HK Music open (via UDP)
     private final ConcurrentHashMap<String, DeviceInfo> openAppDevices = new ConcurrentHashMap<>();
-    // Active Hosts discovered on same network (via UDP)
     private final ConcurrentHashMap<String, DeviceInfo> discoveredHosts = new ConcurrentHashMap<>();
+    private final Set<String> kickedIps = ConcurrentHashMap.newKeySet();
 
     private volatile String currentContentUri = "";
     private volatile String currentMime = "audio/mpeg";
-    private volatile String stateJson = "{\"mode\":\"local\",\"playing\":false,\"pos\":0,\"trackId\":0,\"title\":\"HK Music\",\"artist\":\"Ready\",\"ytUrl\":\"\",\"ytTitle\":\"\"}";
+    private volatile String stateJson = "{\"mode\":\"local\",\"playing\":false,\"pos\":0,\"trackId\":0,\"title\":\"HK Music\",\"artist\":\"Ready\",\"ytUrl\":\"\",\"ytTitle\":\"\",\"ytPos\":0}";
 
     public PartyServer(Context context) {
         this.context = context.getApplicationContext();
     }
 
     public void setMyName(String name) {
-        if (name != null && !name.trim().isEmpty()) {
-            this.myName = name.trim();
-        }
+        if (name != null && !name.trim().isEmpty()) this.myName = name.trim();
     }
 
     public void setMyRole(String role) {
@@ -59,14 +52,22 @@ public class PartyServer {
     public void setHostActive(boolean active) {
         this.hostActive = active;
         this.myRole = active ? "host" : "idle";
-        if (!active) activeClients.clear();
+        if (!active) {
+            activeClients.clear();
+            kickedIps.clear();
+        }
+    }
+
+    public void kickClient(String ip) {
+        if (ip != null && !ip.isEmpty()) {
+            kickedIps.add(ip);
+            activeClients.remove(ip);
+        }
     }
 
     public void start(int port) {
         if (running) return;
         running = true;
-
-        // 1. HTTP Party Server (Port 8080)
         new Thread(() -> {
             try {
                 serverSocket = new ServerSocket(port, 50);
@@ -76,8 +77,6 @@ public class PartyServer {
                 }
             } catch (Exception ignored) {}
         }).start();
-
-        // 2. UDP Auto-Discovery Listener & Broadcaster (Port 8081)
         startUdpDiscovery();
     }
 
@@ -94,6 +93,25 @@ public class PartyServer {
         if (json != null) this.stateJson = json;
     }
 
+    private Set<String> getAllMyLocalIps() {
+        Set<String> ips = new HashSet<>();
+        ips.add("127.0.0.1");
+        try {
+            Enumeration<NetworkInterface> en = NetworkInterface.getNetworkInterfaces();
+            while (en.hasMoreElements()) {
+                NetworkInterface intf = en.nextElement();
+                Enumeration<InetAddress> addrs = intf.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    InetAddress addr = addrs.nextElement();
+                    if (addr instanceof Inet4Address && addr.getHostAddress() != null) {
+                        ips.add(addr.getHostAddress());
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return ips;
+    }
+
     public String getLocalIp() {
         try {
             Enumeration<NetworkInterface> en = NetworkInterface.getNetworkInterfaces();
@@ -105,9 +123,7 @@ public class PartyServer {
                     InetAddress addr = addrs.nextElement();
                     if (addr instanceof Inet4Address) {
                         String ip = addr.getHostAddress();
-                        if (ip != null && (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172."))) {
-                            return ip;
-                        }
+                        if (ip != null && (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172."))) return ip;
                     }
                 }
             }
@@ -116,7 +132,6 @@ public class PartyServer {
     }
 
     private void startUdpDiscovery() {
-        // Listener thread
         new Thread(() -> {
             try {
                 udpSocket = new DatagramSocket(null);
@@ -129,7 +144,7 @@ public class PartyServer {
                     udpSocket.receive(packet);
                     String msg = new String(packet.getData(), 0, packet.getLength(), "UTF-8");
                     String senderIp = packet.getAddress().getHostAddress();
-                    if (senderIp == null || senderIp.equals(getLocalIp()) || senderIp.equals("127.0.0.1")) continue;
+                    if (senderIp == null || getAllMyLocalIps().contains(senderIp)) continue;
                     try {
                         JSONObject obj = new JSONObject(msg);
                         if (!"HK_MUSIC_DISCOVERY".equals(obj.optString("app"))) continue;
@@ -146,7 +161,6 @@ public class PartyServer {
             } catch (Exception ignored) {}
         }).start();
 
-        // Broadcaster thread (every 2 seconds)
         new Thread(() -> {
             while (running) {
                 try {
@@ -157,13 +171,7 @@ public class PartyServer {
                         obj.put("name", myName);
                         obj.put("ip", getLocalIp());
                         byte[] data = obj.toString().getBytes("UTF-8");
-
-                        // Send to 255.255.255.255
-                        try {
-                            udpSocket.send(new DatagramPacket(data, data.length, InetAddress.getByName("255.255.255.255"), 8081));
-                        } catch (Exception ignored) {}
-
-                        // Also send to each active interface subnet broadcast (critical for Android Hotspots)
+                        try { udpSocket.send(new DatagramPacket(data, data.length, InetAddress.getByName("255.255.255.255"), 8081)); } catch (Exception ignored) {}
                         Enumeration<NetworkInterface> en = NetworkInterface.getNetworkInterfaces();
                         while (en.hasMoreElements()) {
                             NetworkInterface intf = en.nextElement();
@@ -171,9 +179,7 @@ public class PartyServer {
                             for (InterfaceAddress ia : intf.getInterfaceAddresses()) {
                                 InetAddress bcast = ia.getBroadcast();
                                 if (bcast != null) {
-                                    try {
-                                        udpSocket.send(new DatagramPacket(data, data.length, bcast, 8081));
-                                    } catch (Exception ignored) {}
+                                    try { udpSocket.send(new DatagramPacket(data, data.length, bcast, 8081)); } catch (Exception ignored) {}
                                 }
                             }
                         }
@@ -197,8 +203,7 @@ public class PartyServer {
         for (DeviceInfo d : discoveredHosts.values()) {
             try {
                 JSONObject o = new JSONObject();
-                o.put("name", d.name);
-                o.put("ip", d.ip);
+                o.put("name", d.name); o.put("ip", d.ip);
                 arr.put(o);
             } catch (Exception ignored) {}
         }
@@ -212,27 +217,19 @@ public class PartyServer {
 
         JSONArray arr = new JSONArray();
         Set<String> seenIps = new HashSet<>();
-
-        // 1. Connected devices first
         for (DeviceInfo d : activeClients.values()) {
             seenIps.add(d.ip);
             try {
                 JSONObject o = new JSONObject();
-                o.put("name", d.name);
-                o.put("ip", d.ip);
-                o.put("connected", true);
+                o.put("name", d.name); o.put("ip", d.ip); o.put("connected", true);
                 arr.put(o);
             } catch (Exception ignored) {}
         }
-
-        // 2. Open app (not yet connected) devices
         for (DeviceInfo d : openAppDevices.values()) {
             if (seenIps.contains(d.ip)) continue;
             try {
                 JSONObject o = new JSONObject();
-                o.put("name", d.name);
-                o.put("ip", d.ip);
-                o.put("connected", false);
+                o.put("name", d.name); o.put("ip", d.ip); o.put("connected", false);
                 arr.put(o);
             } catch (Exception ignored) {}
         }
@@ -242,15 +239,11 @@ public class PartyServer {
     private String extractQueryParam(String path, String key) {
         int q = path.indexOf('?');
         if (q == -1) return null;
-        String[] pairs = path.substring(q + 1).split("&");
-        for (String p : pairs) {
+        for (String p : path.substring(q + 1).split("&")) {
             int eq = p.indexOf('=');
             if (eq > 0 && p.substring(0, eq).equals(key)) {
-                try {
-                    return URLDecoder.decode(p.substring(eq + 1), "UTF-8");
-                } catch (Exception e) {
-                    return p.substring(eq + 1);
-                }
+                try { return URLDecoder.decode(p.substring(eq + 1), "UTF-8"); }
+                catch (Exception e) { return p.substring(eq + 1); }
             }
         }
         return null;
@@ -276,8 +269,14 @@ public class PartyServer {
             String clientIp = socket.getInetAddress().getHostAddress();
 
             if (path.startsWith("/state")) {
+                if (clientIp != null && kickedIps.contains(clientIp)) {
+                    kickedIps.remove(clientIp);
+                    sendJson(out, "{\"app\":\"HK_MUSIC_HOST\",\"hostActive\":true,\"kicked\":true}");
+                    socket.close();
+                    return;
+                }
                 String cName = extractQueryParam(path, "name");
-                if (hostActive && clientIp != null && !clientIp.equals("127.0.0.1")) {
+                if (hostActive && clientIp != null && !getAllMyLocalIps().contains(clientIp)) {
                     String finalName = (cName != null && !cName.trim().isEmpty()) ? cName.trim() : "Friend (" + clientIp + ")";
                     activeClients.put(clientIp, new DeviceInfo(finalName, clientIp, System.currentTimeMillis()));
                 }
@@ -285,13 +284,15 @@ public class PartyServer {
                 obj.put("app", "HK_MUSIC_HOST");
                 obj.put("hostActive", hostActive);
                 obj.put("hostName", myName);
-                obj.put("serverTime", System.currentTimeMillis());
+                obj.put("kicked", false);
                 obj.put("clients", getActiveClientCount());
                 sendJson(out, obj.toString());
             } else if (path.startsWith("/audio")) {
-                streamAudio(out, rangeHeader);
+                String reqUri = extractQueryParam(path, "uri");
+                String reqMime = extractQueryParam(path, "mime");
+                streamAudio(out, rangeHeader, reqUri, reqMime);
             } else {
-                sendJson(out, "{\"app\":\"HK_MUSIC_HOST\",\"hostActive\":" + hostActive + ",\"hostName\":\"" + myName.replace("\"", "") + "\"}");
+                sendJson(out, "{\"app\":\"HK_MUSIC_HOST\",\"hostActive\":" + hostActive + "}");
             }
             socket.close();
         } catch (Exception ignored) {
@@ -301,18 +302,17 @@ public class PartyServer {
 
     private void sendJson(OutputStream out, String body) throws IOException {
         byte[] bytes = body.getBytes("UTF-8");
-        String headers = "HTTP/1.1 200 OK\r\n" +
-                "Content-Type: application/json\r\n" +
-                "Access-Control-Allow-Origin: *\r\n" +
-                "Cache-Control: no-cache\r\n" +
-                "Content-Length: " + bytes.length + "\r\n\r\n";
+        String headers = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-store, no-cache\r\nContent-Length: " + bytes.length + "\r\n\r\n";
         out.write(headers.getBytes("UTF-8"));
         out.write(bytes);
         out.flush();
     }
 
-    private void streamAudio(OutputStream out, String rangeHeader) throws IOException {
-        if (currentContentUri == null || currentContentUri.isEmpty()) {
+    private void streamAudio(OutputStream out, String rangeHeader, String reqUri, String reqMime) throws IOException {
+        String targetUri = (reqUri != null && !reqUri.isEmpty()) ? reqUri : currentContentUri;
+        String targetMime = (reqMime != null && !reqMime.isEmpty()) ? reqMime : currentMime;
+
+        if (targetUri == null || targetUri.isEmpty()) {
             out.write("HTTP/1.1 404 Not Found\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\n\r\n".getBytes("UTF-8"));
             out.flush();
             return;
@@ -320,13 +320,13 @@ public class PartyServer {
         AssetFileDescriptor afd = null;
         FileInputStream fis = null;
         try {
-            afd = context.getContentResolver().openAssetFileDescriptor(Uri.parse(currentContentUri), "r");
+            afd = context.getContentResolver().openAssetFileDescriptor(Uri.parse(targetUri), "r");
             if (afd == null) throw new FileNotFoundException();
             long fileLen = afd.getLength();
             fis = afd.createInputStream();
 
             if (fileLen <= 0) {
-                out.write(("HTTP/1.1 200 OK\r\nContent-Type: " + currentMime + "\r\nAccess-Control-Allow-Origin: *\r\n\r\n").getBytes("UTF-8"));
+                out.write(("HTTP/1.1 200 OK\r\nContent-Type: " + targetMime + "\r\nCache-Control: no-store, no-cache\r\nAccess-Control-Allow-Origin: *\r\n\r\n").getBytes("UTF-8"));
                 byte[] buf = new byte[16384];
                 int r;
                 while ((r = fis.read(buf)) != -1) out.write(buf, 0, r);
@@ -349,8 +349,9 @@ public class PartyServer {
 
             StringBuilder h = new StringBuilder();
             h.append(isPartial ? "HTTP/1.1 206 Partial Content\r\n" : "HTTP/1.1 200 OK\r\n");
-            h.append("Content-Type: ").append(currentMime).append("\r\n");
+            h.append("Content-Type: ").append(targetMime).append("\r\n");
             h.append("Accept-Ranges: bytes\r\n");
+            h.append("Cache-Control: no-store, no-cache, must-revalidate\r\n");
             h.append("Access-Control-Allow-Origin: *\r\n");
             if (isPartial) h.append("Content-Range: bytes ").append(start).append("-").append(end).append("/").append(fileLen).append("\r\n");
             h.append("Content-Length: ").append(contentLen).append("\r\n\r\n");
