@@ -5,12 +5,17 @@ import android.app.Activity;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.view.Gravity;
+import android.view.View;
 import android.webkit.*;
+import android.widget.Button;
+import android.widget.FrameLayout;
 import java.io.File;
 import java.net.*;
 import java.util.*;
@@ -18,6 +23,8 @@ import org.json.*;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private WebView ytWebView;
+    private FrameLayout ytContainer;
     private PartyServer partyServer;
     private static final int PERM_REQ_CODE = 2001;
 
@@ -56,9 +63,10 @@ public class MainActivity extends Activity {
         partyServer = new PartyServer();
         partyServer.start(8080);
 
-        webView = new WebView(this);
-        setContentView(webView);
+        FrameLayout root = new FrameLayout(this);
 
+        // Main HK Music WebView
+        webView = new WebView(this);
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
@@ -67,10 +75,8 @@ public class MainActivity extends Activity {
         ws.setAllowUniversalAccessFromFileURLs(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-
         webView.setWebChromeClient(new WebChromeClient());
         webView.addJavascriptInterface(new AndroidBridge(), "HKBridge");
-
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
@@ -78,6 +84,43 @@ public class MainActivity extends Activity {
                 checkPermissionsAndScan();
             }
         });
+        root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
+
+        // Normal Browser-Type YouTube Container (No Error 153)
+        ytContainer = new FrameLayout(this);
+        ytContainer.setVisibility(View.GONE);
+        ytContainer.setBackgroundColor(Color.BLACK);
+
+        ytWebView = new WebView(this);
+        WebSettings yws = ytWebView.getSettings();
+        yws.setJavaScriptEnabled(true);
+        yws.setDomStorageEnabled(true);
+        yws.setMediaPlaybackRequiresUserGesture(false);
+        ytWebView.setWebChromeClient(new WebChromeClient());
+        ytWebView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                super.doUpdateVisitedHistory(view, url, isReload);
+                if (url != null && (url.contains("watch?v=") || url.contains("shorts/"))) {
+                    String js = "if(window.onYtBrowserUrl){window.onYtBrowserUrl('" + esc(url) + "');}";
+                    runOnUiThread(() -> webView.evaluateJavascript(js, null));
+                }
+            }
+        });
+        ytContainer.addView(ytWebView, new FrameLayout.LayoutParams(-1, -1));
+
+        Button closeYtBtn = new Button(this);
+        closeYtBtn.setText("✕ Back to HK Music");
+        closeYtBtn.setTextColor(Color.WHITE);
+        closeYtBtn.setBackgroundColor(Color.parseColor("#CCFF2A5F"));
+        FrameLayout.LayoutParams btnLp = new FrameLayout.LayoutParams(-2, -2);
+        btnLp.gravity = Gravity.BOTTOM | Gravity.END;
+        btnLp.setMargins(0, 0, 32, 48);
+        closeYtBtn.setOnClickListener(v -> ytContainer.setVisibility(View.GONE));
+        ytContainer.addView(closeYtBtn, btnLp);
+
+        root.addView(ytContainer, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
 
         webView.loadUrl("file:///android_asset/index.html");
 
@@ -93,6 +136,17 @@ public class MainActivity extends Activity {
     }
 
     public class AndroidBridge {
+        @JavascriptInterface
+        public void openYouTubeBrowser(String url) {
+            runOnUiThread(() -> {
+                String target = (url != null && !url.isEmpty()) ? url : "https://m.youtube.com";
+                ytContainer.setVisibility(View.VISIBLE);
+                if (!target.equals(ytWebView.getUrl())) {
+                    ytWebView.loadUrl(target);
+                }
+            });
+        }
+
         @JavascriptInterface
         public void updateNotification(String title, String artist, boolean playing) {
             Intent i = new Intent(MainActivity.this, MediaPlaybackService.class);
@@ -121,9 +175,7 @@ public class MainActivity extends Activity {
                         InetAddress addr = addrs.nextElement();
                         if (addr instanceof Inet4Address) {
                             String ip = addr.getHostAddress();
-                            if (ip != null && (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172."))) {
-                                return ip;
-                            }
+                            if (ip != null && (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172."))) return ip;
                         }
                     }
                 }
@@ -203,7 +255,13 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
+        if (ytContainer.getVisibility() == View.VISIBLE) {
+            if (ytWebView.canGoBack()) ytWebView.goBack();
+            else ytContainer.setVisibility(View.GONE);
+        } else if (webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
     }
 }
