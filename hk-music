@@ -1,114 +1,744 @@
-cat << 'SCRIPT' > ~/deploy_hk_music.sh
+cat << 'EOF' > $PREFIX/bin/hk-music
 #!/data/data/com.termux/files/usr/bin/bash
 
 REPO_DIR="$HOME/hk-music"
 REPO_URL="https://github.com/Hk-Prashant-Singh/hk-music-.git"
-INDEX_SRC="/storage/emulated/0/index.html"
 
-echo "▶ [1/5] Checking storage & creating folders..."
 mkdir -p "$REPO_DIR/.github/workflows" \
          "$REPO_DIR/app/src/main/java/com/hk/music" \
          "$REPO_DIR/app/src/main/assets"
 
 cd "$REPO_DIR" || exit 1
 
-echo "▶ [2/5] Copying index.html..."
-if [ -f "$INDEX_SRC" ]; then
-    cp "$INDEX_SRC" "$REPO_DIR/app/src/main/assets/index.html"
-    echo "✔ index.html copied from internal storage."
-else
-    echo "⚠ /storage/emulated/0/index.html not found! Run termux-setup-storage if permission denied."
-    touch "$REPO_DIR/app/src/main/assets/index.html"
-fi
-
-echo "▶ [3/5] Creating Gradle, Manifest, Java & GitHub Workflow files..."
-
-cat << 'EOF' > settings.gradle
-rootProject.name = "HK Music"
-include ':app'
-EOF
-
-cat << 'EOF' > build.gradle
-buildscript {
-    repositories { google(); mavenCentral() }
-    dependencies { classpath 'com.android.tools.build:gradle:8.2.2' }
-}
-allprojects {
-    repositories { google(); mavenCentral() }
-}
-EOF
-
-cat << 'EOF' > app/build.gradle
-plugins {
-    id 'com.android.application'
-}
-android {
-    namespace 'com.hk.music'
-    compileSdk 34
-    defaultConfig {
-        applicationId "com.hk.music"
-        minSdk 24
-        targetSdk 34
-        versionCode 1
-        versionName "1.0"
+echo "▶ [1/4] Creating Full-Screen Black HK Music index.html with Live Graphic Analyzer..."
+cat << 'HTML_EOF' > app/src/main/assets/index.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HK Music</title>
+  <style>
+    :root {
+      --bg-black: #000000;
+      --card-bg: #08090c;
+      --text-main: #f3f4f6;
+      --text-muted: #7c8290;
+      --accent-cyan: #00e5ff;
+      --accent-purple: #a855f7;
+      --accent-red: #ff2a5f;
+      --shadow-light: rgba(255, 255, 255, 0.04);
+      --shadow-dark: rgba(0, 0, 0, 0.85);
+      --btn-bg: #111318;
+      --track-bg: #181a20;
+      --dial-glow: -10px -10px 35px rgba(168, 85, 247, 0.4), 10px 10px 35px rgba(0, 229, 255, 0.3);
+      --panel-bg: rgba(6, 7, 10, 0.98);
     }
-    buildTypes {
-        release { minifyEnabled false }
+
+    body.light {
+      --bg-black: #d9dee4;
+      --card-bg: #d9dee4;
+      --text-main: #1f2937;
+      --text-muted: #6b7280;
+      --shadow-light: rgba(255, 255, 255, 0.85);
+      --shadow-dark: rgba(163, 177, 198, 0.65);
+      --btn-bg: #d9dee4;
+      --track-bg: #c1c7d0;
+      --dial-glow: -10px -10px 28px rgba(168, 85, 247, 0.3), 10px 10px 28px rgba(0, 229, 255, 0.25);
+      --panel-bg: rgba(217, 222, 228, 0.98);
     }
-}
-EOF
 
-cat << 'EOF' > app/src/main/AndroidManifest.xml
-<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    <application
-        android:allowBackup="true"
-        android:label="HK Music"
-        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
-        <activity
-            android:name=".MainActivity"
-            android:exported="true"
-            android:configChanges="orientation|screenSize|keyboardHidden">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-    </application>
-</manifest>
-EOF
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-cat << 'EOF' > app/src/main/java/com/hk/music/MainActivity.java
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-black);
+      overflow: hidden;
+    }
+
+    /* Full Screen App Layout */
+    .player-card {
+      width: 100vw;
+      height: 100vh;
+      background: var(--bg-black);
+      padding: 22px 22px 30px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .card-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 8px;
+    }
+    .topbar-right { display: flex; gap: 12px; }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.06);
+      background: var(--btn-bg);
+      color: var(--text-main);
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: -3px -3px 8px var(--shadow-light), 4px 4px 10px var(--shadow-dark);
+    }
+    .icon-btn:active, .icon-btn.active {
+      color: var(--accent-cyan);
+      box-shadow: inset 3px 3px 6px var(--shadow-dark), inset -2px -2px 5px var(--shadow-light);
+    }
+
+    .view {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      justify-content: space-between;
+    }
+    .view.active { display: flex; }
+
+    .header { text-align: center; margin-top: 10px; }
+    .playlist-tag {
+      font-size: 11px;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      margin-bottom: 6px;
+    }
+    .song-title {
+      font-size: 21px;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 10px;
+    }
+    .artist-name { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+
+    /* Center Dial with Real-Time Graphic Analyzer */
+    .dial-section {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      margin: auto 0;
+    }
+    .dial-outer {
+      width: 230px;
+      height: 230px;
+      border-radius: 50%;
+      background: var(--btn-bg);
+      box-shadow: var(--dial-glow), -6px -6px 14px var(--shadow-light), 8px 8px 20px var(--shadow-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(0, 229, 255, 0.12);
+    }
+    .dial-inner {
+      width: 198px;
+      height: 198px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #1c162b, #050608);
+      box-shadow: inset 4px 4px 14px rgba(0,0,0,0.9), inset -2px -2px 10px rgba(168,85,247,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    #analyzerCanvas {
+      width: 150px;
+      height: 100px;
+    }
+
+    .dial-badge {
+      position: absolute;
+      right: 10px;
+      top: 10px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid rgba(168,85,247,0.35);
+      background: var(--btn-bg);
+      box-shadow: -3px -3px 7px var(--shadow-light), 3px 3px 8px var(--shadow-dark);
+      color: var(--accent-purple);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .dial-badge.active {
+      color: var(--accent-cyan);
+      border-color: var(--accent-cyan);
+    }
+
+    .progress-wrap { width: 100%; margin-bottom: 10px; }
+    .progress-times {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      border-radius: 99px;
+      background: var(--track-bg);
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-purple), var(--accent-cyan));
+      box-shadow: 0 0 12px var(--accent-cyan);
+    }
+    .secondary-controls {
+      display: flex;
+      justify-content: center;
+      gap: 28px;
+      margin: 16px 0;
+    }
+    .mini-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: none;
+      background: var(--btn-bg);
+      color: var(--text-muted);
+      font-size: 15px;
+      cursor: pointer;
+      box-shadow: -4px -4px 8px var(--shadow-light), 4px 4px 8px var(--shadow-dark);
+    }
+    .mini-btn.active { color: var(--accent-cyan); }
+
+    .main-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      margin-bottom: 6px;
+    }
+    .ctrl-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.05);
+      background: var(--btn-bg);
+      color: var(--text-main);
+      font-size: 18px;
+      cursor: pointer;
+      box-shadow: -6px -6px 12px var(--shadow-light), 6px 6px 14px var(--shadow-dark);
+    }
+    .ctrl-btn.play-btn {
+      width: 74px;
+      height: 74px;
+      font-size: 24px;
+      color: var(--accent-cyan);
+      box-shadow: 0 0 22px rgba(0, 229, 255, 0.25), -6px -6px 14px var(--shadow-light), 6px 6px 16px var(--shadow-dark);
+    }
+
+    /* Playlist */
+    .now-playing-banner {
+      background: linear-gradient(90deg, rgba(168,85,247,0.22), rgba(0,229,255,0.14));
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 14px;
+      cursor: pointer;
+    }
+    .banner-info .title { font-size: 14px; font-weight: 600; color: var(--text-main); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .banner-info .sub { font-size: 11px; color: var(--text-muted); }
+    .playlist-header { margin: 16px 0 8px; }
+    .playlist-header h2 { font-size: 17px; color: var(--text-main); }
+    .playlist-header span { font-size: 11px; color: var(--text-muted); }
+    .track-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-bottom: 20px; }
+    .track-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      cursor: pointer;
+      background: rgba(255,255,255,0.02);
+    }
+    .track-item.active {
+      background: var(--btn-bg);
+      border: 1px solid rgba(0, 229, 255, 0.25);
+    }
+    .track-num { font-size: 11px; color: var(--text-muted); width: 24px; }
+    .track-item.active .track-num { color: var(--accent-cyan); font-weight: 700; }
+    .t-title { font-size: 13px; color: var(--text-main); max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t-artist { font-size: 11px; color: var(--text-muted); }
+
+    /* Vertical Left-Side EQ Overlay */
+    .eq-overlay {
+      position: absolute;
+      inset: 0;
+      background: var(--panel-bg);
+      padding: 28px 22px 34px;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 30;
+    }
+    .eq-overlay.open { display: flex; }
+    .eq-header { display: flex; justify-content: space-between; align-items: center; color: var(--text-main); }
+    .eq-vertical-bank {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 30px;
+      flex: 1;
+      padding-left: 8px;
+    }
+    .v-band {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      height: 360px;
+      gap: 12px;
+    }
+    .v-val { font-size: 11px; font-weight: 700; color: var(--accent-cyan); min-width: 44px; text-align: center; }
+    .v-slider-wrap { flex: 1; display: flex; align-items: center; justify-content: center; width: 28px; }
+    .v-slider {
+      -webkit-appearance: none;
+      width: 260px;
+      height: 8px;
+      border-radius: 99px;
+      background: var(--track-bg);
+      transform: rotate(-90deg);
+      outline: none;
+    }
+    .v-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      box-shadow: 0 0 14px var(--accent-cyan);
+    }
+    .v-slider.boost-slider::-webkit-slider-thumb {
+      background: var(--accent-red);
+      box-shadow: 0 0 14px var(--accent-red);
+    }
+    .v-label { font-size: 11px; color: var(--text-muted); font-weight: 600; text-align: center; }
+    .power-btn, .reset-eq-btn {
+      width: 100%;
+      padding: 14px;
+      border-radius: 14px;
+      border: none;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--text-main);
+      background: var(--btn-bg);
+    }
+    .power-btn.active {
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent-purple), var(--accent-red));
+    }
+  </style>
+</head>
+<body>
+
+  <audio id="audioPlayer" crossorigin="anonymous"></audio>
+  <input type="file" id="folderInput" webkitdirectory directory multiple accept="audio/*" style="display: none;" />
+
+  <div class="player-card">
+    <div class="card-topbar">
+      <button class="icon-btn" id="themeToggle" title="Dark/Light">☀️</button>
+      <div class="topbar-right">
+        <button class="icon-btn" id="folderBtn" title="Select Folder">📁</button>
+        <button class="icon-btn" id="viewToggle" title="Playlist">☰</button>
+      </div>
+    </div>
+
+    <div class="view active" id="nowPlayingView">
+      <div class="header">
+        <div class="playlist-tag" id="playlistTag">HK Music • Auto Scan</div>
+        <div class="song-title" id="npTitle">Pathfinder</div>
+        <div class="artist-name" id="npArtist">Scanning audio...</div>
+      </div>
+
+      <div class="dial-section">
+        <div class="dial-outer">
+          <div class="dial-inner">
+            <canvas id="analyzerCanvas" width="150" height="100"></canvas>
+          </div>
+        </div>
+        <button class="dial-badge" id="eqBtn">EQ</button>
+      </div>
+
+      <div>
+        <div class="progress-wrap">
+          <div class="progress-times">
+            <span id="currTime">0:00</span>
+            <span id="durTime">0:00</span>
+          </div>
+          <div class="progress-bar" id="progressBar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
+
+        <div class="secondary-controls">
+          <button class="mini-btn" id="shuffleBtn">⇄</button>
+          <button class="mini-btn" id="favBtn">♥</button>
+          <button class="mini-btn" id="repeatBtn">↻</button>
+        </div>
+
+        <div class="main-controls">
+          <button class="ctrl-btn" id="prevBtn">◀◀</button>
+          <button class="ctrl-btn play-btn" id="playBtn">▶</button>
+          <button class="ctrl-btn" id="nextBtn">▶▶</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="view" id="playlistView">
+      <div class="now-playing-banner" id="backToPlayer">
+        <div class="banner-info">
+          <div class="title" id="bannerTitle">Pathfinder</div>
+          <div class="sub" id="bannerArtist">Tap to return</div>
+        </div>
+        <div style="color: var(--accent-cyan); font-weight: bold;">❚❚</div>
+      </div>
+      <div class="playlist-header">
+        <h2>Audio Library</h2>
+        <span id="trackCountLabel">0 tracks found</span>
+      </div>
+      <div class="track-list" id="trackList"></div>
+    </div>
+
+    <div class="eq-overlay" id="eqOverlay">
+      <div class="eq-header">
+        <h3>Equalizer & Power</h3>
+        <button class="icon-btn" id="closeEqBtn">✕</button>
+      </div>
+      <div class="eq-vertical-bank">
+        <div class="v-band">
+          <span class="v-val" id="bassVal">0 dB</span>
+          <div class="v-slider-wrap"><input type="range" class="v-slider" id="bassSlider" min="-12" max="15" value="0" /></div>
+          <span class="v-label">Bass<br>100Hz</span>
+        </div>
+        <div class="v-band">
+          <span class="v-val" id="midVal">0 dB</span>
+          <div class="v-slider-wrap"><input type="range" class="v-slider" id="midSlider" min="-12" max="15" value="0" /></div>
+          <span class="v-label">Mid<br>1kHz</span>
+        </div>
+        <div class="v-band">
+          <span class="v-val" id="trebleVal">0 dB</span>
+          <div class="v-slider-wrap"><input type="range" class="v-slider" id="trebleSlider" min="-12" max="15" value="0" /></div>
+          <span class="v-label">Treble<br>8kHz</span>
+        </div>
+        <div class="v-band">
+          <span class="v-val" id="boostVal" style="color: var(--accent-red);">100%</span>
+          <div class="v-slider-wrap"><input type="range" class="v-slider boost-slider" id="boostSlider" min="100" max="250" value="100" step="5" /></div>
+          <span class="v-label">Power<br>Boost</span>
+        </div>
+      </div>
+      <div style="display: flex; gap: 10px;">
+        <button class="power-btn" id="turboBtn">⚡ MAX POWER</button>
+        <button class="reset-eq-btn" id="resetEqBtn">Reset EQ</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let tracks = [{ title: "Pathfinder (Demo)", artist: "Allow storage or tap 📁", url: null, freq: 220 }];
+    let currentIndex = 0, isPlaying = false, isShuffle = false, isRepeat = false;
+
+    const audio = document.getElementById('audioPlayer');
+    const folderInput = document.getElementById('folderInput');
+    const canvas = document.getElementById('analyzerCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let audioCtx = null, mediaSrc = null, analyser = null, dataArray = null;
+    let bassFilter = null, midFilter = null, trebleFilter = null;
+    let preampGain = null, limiter = null;
+
+    function initAudioContext() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        bassFilter = audioCtx.createBiquadFilter(); bassFilter.type = 'lowshelf'; bassFilter.frequency.value = 100;
+        midFilter = audioCtx.createBiquadFilter(); midFilter.type = 'peaking'; midFilter.frequency.value = 1000;
+        trebleFilter = audioCtx.createBiquadFilter(); trebleFilter.type = 'highshelf'; trebleFilter.frequency.value = 8000;
+
+        preampGain = audioCtx.createGain(); preampGain.gain.value = 1.0;
+
+        limiter = audioCtx.createDynamicsCompressor();
+        limiter.threshold.value = -2; limiter.knee.value = 12; limiter.ratio.value = 12;
+
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 64;
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+        bassFilter.connect(midFilter);
+        midFilter.connect(trebleFilter);
+        trebleFilter.connect(preampGain);
+        preampGain.connect(limiter);
+        limiter.connect(analyser);
+        analyser.connect(audioCtx.destination);
+
+        mediaSrc = audioCtx.createMediaElementSource(audio);
+        mediaSrc.connect(bassFilter);
+        drawAnalyzer();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    // Real-Time Graphic Spectrum Analyzer
+    function drawAnalyzer() {
+      requestAnimationFrame(drawAnalyzer);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const barCount = 16;
+      const barW = (canvas.width / barCount) - 3;
+
+      if (analyser && isPlaying) {
+        analyser.getByteFrequencyData(dataArray);
+      }
+
+      for (let i = 0; i < barCount; i++) {
+        let val = 10;
+        if (analyser && isPlaying && dataArray) {
+          val = Math.max(8, (dataArray[i] / 255) * (canvas.height - 10));
+        }
+        const x = i * (barW + 3) + 2;
+        const y = (canvas.height - val) / 2;
+
+        const grad = ctx.createLinearGradient(0, y, 0, y + val);
+        grad.addColorStop(0, '#00e5ff');
+        grad.addColorStop(1, '#a855f7');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y, barW, val);
+      }
+    }
+    drawAnalyzer();
+
+    // Called automatically by Android Java after Storage Permission is granted
+    window.loadDeviceTracks = function(jsonList) {
+      if (!jsonList || !jsonList.length) return;
+      tracks = jsonList;
+      document.getElementById('playlistTag').textContent = `Auto Detected (${tracks.length} songs)`;
+      document.getElementById('trackCountLabel').textContent = `${tracks.length} audio files detected`;
+      loadTrack(0);
+    };
+
+    const npTitle = document.getElementById('npTitle');
+    const npArtist = document.getElementById('npArtist');
+    const bannerTitle = document.getElementById('bannerTitle');
+    const bannerArtist = document.getElementById('bannerArtist');
+    const currTime = document.getElementById('currTime');
+    const durTime = document.getElementById('durTime');
+    const progressFill = document.getElementById('progressFill');
+    const playBtn = document.getElementById('playBtn');
+    const trackListEl = document.getElementById('trackList');
+
+    function fmt(s) {
+      if (isNaN(s)) return "0:00";
+      return `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+    }
+
+    function loadTrack(idx) {
+      currentIndex = (idx + tracks.length) % tracks.length;
+      const t = tracks[currentIndex];
+      npTitle.textContent = bannerTitle.textContent = t.title;
+      npArtist.textContent = bannerArtist.textContent = t.artist || 'Local Audio';
+      progressFill.style.width = '0%';
+      currTime.textContent = '0:00';
+      if (t.url) {
+        audio.src = t.url;
+        audio.load();
+      }
+      renderList();
+      if (isPlaying && t.url) {
+        initAudioContext();
+        audio.play();
+      }
+    }
+
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      playBtn.textContent = isPlaying ? '❚❚' : '▶';
+      if (isPlaying) {
+        initAudioContext();
+        if (tracks[currentIndex].url) audio.play();
+      } else {
+        audio.pause();
+      }
+    }
+
+    function renderList() {
+      trackListEl.innerHTML = '';
+      tracks.forEach((t, i) => {
+        const el = document.createElement('div');
+        el.className = `track-item ${i === currentIndex ? 'active' : ''}`;
+        el.innerHTML = `<div class="track-num">${String(i+1).padStart(2,'0')}</div><div><div class="t-title">${t.title}</div><div class="t-artist">${t.artist || 'Local Audio'}</div></div>`;
+        el.onclick = () => { loadTrack(i); if (!isPlaying) togglePlay(); switchView(true); };
+        trackListEl.appendChild(el);
+      });
+    }
+
+    document.getElementById('folderBtn').onclick = () => folderInput.click();
+    folderInput.onchange = (e) => {
+      const files = Array.from(e.target.files).filter(f => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|flac)$/i.test(f.name));
+      if (!files.length) return;
+      tracks = files.map(f => ({ title: f.name.replace(/\.[^/.]+$/, ''), artist: 'Local Folder', url: URL.createObjectURL(f) }));
+      document.getElementById('playlistTag').textContent = `Local Folder (${tracks.length})`;
+      document.getElementById('trackCountLabel').textContent = `${tracks.length} tracks loaded`;
+      loadTrack(0);
+      if (!isPlaying) togglePlay();
+    };
+
+    audio.ontimeupdate = () => {
+      if (audio.duration) {
+        progressFill.style.width = `${(audio.currentTime / audio.duration) * 100}%`;
+        currTime.textContent = fmt(audio.currentTime);
+        durTime.textContent = fmt(audio.duration);
+      }
+    };
+    audio.onended = () => {
+      if (isRepeat) { audio.currentTime = 0; audio.play(); }
+      else if (isShuffle) loadTrack(Math.floor(Math.random() * tracks.length));
+      else loadTrack(currentIndex + 1);
+    };
+
+    document.getElementById('progressBar').onclick = (e) => {
+      if (!audio.duration) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      audio.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * audio.duration;
+    };
+
+    playBtn.onclick = togglePlay;
+    document.getElementById('prevBtn').onclick = () => loadTrack(currentIndex - 1);
+    document.getElementById('nextBtn').onclick = () => loadTrack(isShuffle ? Math.floor(Math.random()*tracks.length) : currentIndex + 1);
+    document.getElementById('shuffleBtn').onclick = function() { isShuffle = !isShuffle; this.classList.toggle('active', isShuffle); };
+    document.getElementById('favBtn').onclick = function() { this.classList.toggle('active'); };
+    document.getElementById('repeatBtn').onclick = function() { isRepeat = !isRepeat; this.classList.toggle('active', isRepeat); };
+    document.getElementById('themeToggle').onclick = function() {
+      document.body.classList.toggle('light');
+      this.textContent = document.body.classList.contains('light') ? '🌙' : '☀️';
+    };
+
+    function switchView(showPlayer) {
+      document.getElementById('nowPlayingView').classList.toggle('active', showPlayer);
+      document.getElementById('playlistView').classList.toggle('active', !showPlayer);
+      document.getElementById('viewToggle').classList.toggle('active', !showPlayer);
+    }
+    document.getElementById('viewToggle').onclick = () => switchView(!document.getElementById('nowPlayingView').classList.contains('active'));
+    document.getElementById('backToPlayer').onclick = () => switchView(true);
+
+    const eqOverlay = document.getElementById('eqOverlay');
+    const eqBtn = document.getElementById('eqBtn');
+    const bassSlider = document.getElementById('bassSlider');
+    const midSlider = document.getElementById('midSlider');
+    const trebleSlider = document.getElementById('trebleSlider');
+    const boostSlider = document.getElementById('boostSlider');
+    const turboBtn = document.getElementById('turboBtn');
+
+    eqBtn.onclick = () => { initAudioContext(); eqOverlay.classList.add('open'); eqBtn.classList.add('active'); };
+    document.getElementById('closeEqBtn').onclick = () => { eqOverlay.classList.remove('open'); eqBtn.classList.remove('active'); };
+
+    function applyEQ() {
+      initAudioContext();
+      bassFilter.gain.value = Number(bassSlider.value);
+      midFilter.gain.value = Number(midSlider.value);
+      trebleFilter.gain.value = Number(trebleSlider.value);
+      preampGain.gain.value = Number(boostSlider.value) / 100;
+      document.getElementById('bassVal').textContent = `${bassSlider.value} dB`;
+      document.getElementById('midVal').textContent = `${midSlider.value} dB`;
+      document.getElementById('trebleVal').textContent = `${trebleSlider.value} dB`;
+      document.getElementById('boostVal').textContent = `${boostSlider.value}%`;
+    }
+    bassSlider.oninput = midSlider.oninput = trebleSlider.oninput = boostSlider.oninput = applyEQ;
+
+    turboBtn.onclick = () => {
+      turboBtn.classList.toggle('active');
+      if (turboBtn.classList.contains('active')) {
+        bassSlider.value = 12; midSlider.value = 6; trebleSlider.value = 10; boostSlider.value = 220;
+      } else {
+        bassSlider.value = 0; midSlider.value = 0; trebleSlider.value = 0; boostSlider.value = 100;
+      }
+      applyEQ();
+    };
+    document.getElementById('resetEqBtn').onclick = () => {
+      turboBtn.classList.remove('active');
+      bassSlider.value = 0; midSlider.value = 0; trebleSlider.value = 0; boostSlider.value = 100;
+      applyEQ();
+    };
+
+    loadTrack(0);
+  </script>
+</body>
+</html>
+HTML_EOF
+
+echo "▶ [2/4] Updating MainActivity.java (Storage Permission + Auto MediaStore Scan)..."
+cat << 'JAVA_EOF' > app/src/main/java/com/hk/music/MainActivity.java
 package com.hk.music;
+
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private static final int FILE_CHOOSER_RESULT_CODE = 1001;
+    private static final int PERM_REQ_CODE = 2001;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         webView = new WebView(this);
         setContentView(webView);
+
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         ws.setAllowFileAccess(true);
-        ws.setAllowContentAccess(true);
+        ws.setAllowFileAccessFromFileURLs(true);
+        ws.setAllowUniversalAccessFromFileURLs(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
-        webView.setWebViewClient(new WebViewClient());
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                checkStoragePermissionAndScan();
+            }
+        });
+
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView wv, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -122,7 +752,58 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+
         webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    private void checkStoragePermissionAndScan() {
+        String perm = (Build.VERSION.SDK_INT >= 33)
+                ? Manifest.permission.READ_MEDIA_AUDIO
+                : Manifest.permission.READ_EXTERNAL_STORAGE;
+
+        if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{perm}, PERM_REQ_CODE);
+        } else {
+            scanAudioFiles();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == PERM_REQ_CODE && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            scanAudioFiles();
+        }
+    }
+
+    private void scanAudioFiles() {
+        JSONArray arr = new JSONArray();
+        Uri uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
+        String[] proj = {
+                MediaStore.Audio.Media.TITLE,
+                MediaStore.Audio.Media.ARTIST,
+                MediaStore.Audio.Media.DATA
+        };
+        Cursor cursor = getContentResolver().query(uri, proj, MediaStore.Audio.Media.IS_MUSIC + "!= 0", null, null);
+        if (cursor != null) {
+            while (cursor.moveToNext()) {
+                try {
+                    String title = cursor.getString(0);
+                    String artist = cursor.getString(1);
+                    String path = cursor.getString(2);
+                    if (path != null) {
+                        JSONObject obj = new JSONObject();
+                        obj.put("title", title != null ? title : "Unknown Track");
+                        obj.put("artist", (artist != null && !artist.equals("<unknown>")) ? artist : "Local Audio");
+                        obj.put("url", "file://" + path);
+                        arr.put(obj);
+                    }
+                } catch (Exception ignored) {}
+            }
+            cursor.close();
+        }
+        final String js = "if(window.loadDeviceTracks){window.loadDeviceTracks(" + arr.toString() + ");}";
+        runOnUiThread(() -> webView.evaluateJavascript(js, null));
     }
 
     @Override
@@ -134,9 +815,7 @@ public class MainActivity extends Activity {
                 if (data.getClipData() != null) {
                     int count = data.getClipData().getItemCount();
                     results = new Uri[count];
-                    for (int i = 0; i < count; i++) {
-                        results[i] = data.getClipData().getItemAt(i).getUri();
-                    }
+                    for (int i = 0; i < count; i++) results[i] = data.getClipData().getItemAt(i).getUri();
                 } else if (data.getData() != null) {
                     results = new Uri[]{ data.getData() };
                 }
@@ -152,52 +831,15 @@ public class MainActivity extends Activity {
         else super.onBackPressed();
     }
 }
-EOF
+JAVA_EOF
 
-cat << 'EOF' > .github/workflows/build.yml
-name: Build HK Music APK
-on:
-  push:
-    branches: [ "main" ]
-  workflow_dispatch:
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-      - uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.4'
-      - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: HK-Music-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-EOF
-
-echo "▶ [4/5] Configuring Git..."
-if [ ! -d ".git" ]; then
-    git init -b main
-fi
-if git remote get-url origin >/dev/null 2>&1; then
-    git remote set-url origin "$REPO_URL"
-else
-    git remote add origin "$REPO_URL"
-fi
-
-echo "▶ [5/5] Committing & Pushing to GitHub..."
+echo "▶ [3/4] Committing & Pushing to GitHub..."
 git add .
-git commit -m "Auto update HK Music APK build" || echo "Nothing new to commit."
+git commit -m "Full screen pure black UI + Storage Permission + Auto Scan + Live Graphic Analyzer"
 git branch -M main
 git push -u origin main --force
 
-echo ""
-echo "✔ DONE! Check GitHub Actions to download your APK:"
+echo "✔ DONE! GitHub Actions se naya APK download karein:"
 echo "https://github.com/Hk-Prashant-Singh/hk-music-/actions"
-SCRIPT
-
-chmod +x ~/deploy_hk_music.sh
+EOF
+chmod +x $PREFIX/bin/hk-music
