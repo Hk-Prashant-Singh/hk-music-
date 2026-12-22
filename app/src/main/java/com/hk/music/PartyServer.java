@@ -2,19 +2,55 @@ package com.hk.music;
 
 import android.content.Context;
 import android.content.res.AssetFileDescriptor;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
 import android.net.Uri;
-import java.io.*;
-import java.net.*;
-import java.util.*;
-import java.util.concurrent.*;
-import org.json.*;
+import android.os.Build;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.InterfaceAddress;
+import java.net.NetworkInterface;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.URLDecoder;
+import java.util.Enumeration;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class PartyServer {
+    private static final int DISCOVERY_PORT = 8081;
+    private static final int AUDIO_UDP_PORT = 8082;
+    private static final int SAMPLE_RATE = 44100;
+
     private final Context context;
     private ServerSocket serverSocket;
-    private DatagramSocket udpSocket;
+    private DatagramSocket discoverySocket;
+    private DatagramSocket audioSendSocket;
+    private DatagramSocket audioRecvSocket;
+    private AudioTrack audioTrack;
+
     private volatile boolean running = false;
     private volatile boolean hostActive = false;
+    private volatile boolean receivingAudio = false;
+    private Thread audioRecvThread;
+
     private volatile String myName = "HK User";
     private volatile String myRole = "idle";
 
@@ -24,7 +60,9 @@ public class PartyServer {
         String name, ip;
         long lastSeen;
         DeviceInfo(String name, String ip, long lastSeen) {
-            this.name = name; this.ip = ip; this.lastSeen = lastSeen;
+            this.name = name;
+            this.ip = ip;
+            this.lastSeen = lastSeen;
         }
     }
 
@@ -35,7 +73,7 @@ public class PartyServer {
 
     private volatile String currentContentUri = "";
     private volatile String currentMime = "audio/mpeg";
-    private volatile String stateJson = "{\"mode\":\"local\",\"playing\":false,\"pos\":0,\"trackId\":0,\"title\":\"HK Music\",\"artist\":\"Ready\",\"ytUrl\":\"\",\"ytTitle\":\"\",\"ytPos\":0}";
+    private volatile String stateJson = "{\"mode\":\"local\",\"playing\":false,\"pos\":0,\"trackId\":0,\"title\":\"HK Music\",\"artist\":\"Ready\"}";
 
     public PartyServer(Context context) {
         this.context = context.getApplicationContext();
@@ -52,9 +90,22 @@ public class PartyServer {
     public void setHostActive(boolean active) {
         this.hostActive = active;
         this.myRole = active ? "host" : "idle";
-        if (!active) {
+        if (active) {
+            try {
+                if (audioSendSocket == null || audioSendSocket.isClosed()) {
+                    audioSendSocket = new DatagramSocket();
+                    audioSendSocket.setBroadcast(true);
+                }
+            } catch (Exception ignored) {}
+        } else {
             activeClients.clear();
             kickedIps.clear();
+            try {
+                if (audioSendSocket != null) {
+                    audioSendSocket.close();
+                    audioSendSocket = null;
+                }
+            } catch (Exception ignored) {}
         }
     }
 
@@ -83,8 +134,95 @@ public class PartyServer {
     public void stop() {
         running = false;
         hostActive = false;
+        stopUdpAudioReceiver();
         try { if (serverSocket != null) serverSocket.close(); } catch (Exception ignored) {}
-        try { if (udpSocket != null) udpSocket.close(); } catch (Exception ignored) {}
+        try { if (discoverySocket != null) discoverySocket.close(); } catch (Exception ignored) {}
+        try { if (audioSendSocket != null) audioSendSocket.close(); } catch (Exception ignored) {}
+    }
+
+    // Ultra-Low Latency UDP Raw PCM Broadcast (Host -> All Live Connected Clients)
+    public void broadcastAudioPacket(byte[] data, int length) {
+        if (!hostActive || audioSendSocket == null || audioSendSocket.isClosed() || length <= 0) return;
+        long now = System.currentTimeMillis();
+        for (DeviceInfo client : activeClients.values()) {
+            if ((now - client.lastSeen) > 8000) continue;
+            if (kickedIps.contains(client.ip)) continue;
+            try {
+                InetAddress target = InetAddress.getByName(client.ip);
+                DatagramPacket packet = new DatagramPacket(data, length, target, AUDIO_UDP_PORT);
+                audioSendSocket.send(packet);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    // Ultra-Low Latency UDP AudioTrack Receiver (Joiner)
+    public void startUdpAudioReceiver(String hostIp) {
+        stopUdpAudioReceiver();
+        receivingAudio = true;
+        audioRecvThread = new Thread(() -> {
+            try {
+                int minBuf = AudioTrack.getMinBufferSize(
+                        SAMPLE_RATE,
+                        AudioFormat.CHANNEL_OUT_STEREO,
+                        AudioFormat.ENCODING_PCM_16BIT
+                );
+                int bufSize = Math.max(minBuf, 2800);
+
+                AudioTrack.Builder builder = new AudioTrack.Builder()
+                        .setAudioAttributes(new AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                .build())
+                        .setAudioFormat(new AudioFormat.Builder()
+                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                .setSampleRate(SAMPLE_RATE)
+                                .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                                .build())
+                        .setBufferSizeInBytes(bufSize)
+                        .setTransferMode(AudioTrack.MODE_STREAM);
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY);
+                }
+
+                audioTrack = builder.build();
+                audioTrack.play();
+
+                audioRecvSocket = new DatagramSocket(null);
+                audioRecvSocket.setReuseAddress(true);
+                audioRecvSocket.setReceiveBufferSize(65536);
+                audioRecvSocket.bind(new InetSocketAddress(AUDIO_UDP_PORT));
+
+                byte[] buf = new byte[1500];
+                DatagramPacket packet = new DatagramPacket(buf, buf.length);
+                while (receivingAudio && audioRecvSocket != null && !audioRecvSocket.isClosed()) {
+                    audioRecvSocket.receive(packet);
+                    String sender = packet.getAddress().getHostAddress();
+                    if (hostIp != null && !hostIp.isEmpty() && sender != null && !sender.equals(hostIp)) {
+                        continue;
+                    }
+                    if (packet.getLength() > 0 && audioTrack != null) {
+                        audioTrack.write(packet.getData(), 0, packet.getLength());
+                    }
+                }
+            } catch (Exception ignored) {}
+        });
+        audioRecvThread.start();
+    }
+
+    public void stopUdpAudioReceiver() {
+        receivingAudio = false;
+        try { if (audioRecvSocket != null) audioRecvSocket.close(); } catch (Exception ignored) {}
+        audioRecvSocket = null;
+        try { if (audioRecvThread != null) audioRecvThread.interrupt(); } catch (Exception ignored) {}
+        audioRecvThread = null;
+        try {
+            if (audioTrack != null) {
+                audioTrack.stop();
+                audioTrack.release();
+                audioTrack = null;
+            }
+        } catch (Exception ignored) {}
     }
 
     public void updateState(String contentUri, String mime, String json) {
@@ -123,7 +261,9 @@ public class PartyServer {
                     InetAddress addr = addrs.nextElement();
                     if (addr instanceof Inet4Address) {
                         String ip = addr.getHostAddress();
-                        if (ip != null && (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172."))) return ip;
+                        if (ip != null && (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172."))) {
+                            return ip;
+                        }
                     }
                 }
             }
@@ -134,14 +274,14 @@ public class PartyServer {
     private void startUdpDiscovery() {
         new Thread(() -> {
             try {
-                udpSocket = new DatagramSocket(null);
-                udpSocket.setReuseAddress(true);
-                udpSocket.setBroadcast(true);
-                udpSocket.bind(new InetSocketAddress(8081));
+                discoverySocket = new DatagramSocket(null);
+                discoverySocket.setReuseAddress(true);
+                discoverySocket.setBroadcast(true);
+                discoverySocket.bind(new InetSocketAddress(DISCOVERY_PORT));
                 byte[] buf = new byte[1024];
                 while (running) {
                     DatagramPacket packet = new DatagramPacket(buf, buf.length);
-                    udpSocket.receive(packet);
+                    discoverySocket.receive(packet);
                     String msg = new String(packet.getData(), 0, packet.getLength(), "UTF-8");
                     String senderIp = packet.getAddress().getHostAddress();
                     if (senderIp == null || getAllMyLocalIps().contains(senderIp)) continue;
@@ -164,14 +304,16 @@ public class PartyServer {
         new Thread(() -> {
             while (running) {
                 try {
-                    if (udpSocket != null && !udpSocket.isClosed()) {
+                    if (discoverySocket != null && !discoverySocket.isClosed()) {
                         JSONObject obj = new JSONObject();
                         obj.put("app", "HK_MUSIC_DISCOVERY");
                         obj.put("role", hostActive ? "host" : myRole);
                         obj.put("name", myName);
                         obj.put("ip", getLocalIp());
                         byte[] data = obj.toString().getBytes("UTF-8");
-                        try { udpSocket.send(new DatagramPacket(data, data.length, InetAddress.getByName("255.255.255.255"), 8081)); } catch (Exception ignored) {}
+                        try {
+                            discoverySocket.send(new DatagramPacket(data, data.length, InetAddress.getByName("255.255.255.255"), DISCOVERY_PORT));
+                        } catch (Exception ignored) {}
                         Enumeration<NetworkInterface> en = NetworkInterface.getNetworkInterfaces();
                         while (en.hasMoreElements()) {
                             NetworkInterface intf = en.nextElement();
@@ -179,7 +321,9 @@ public class PartyServer {
                             for (InterfaceAddress ia : intf.getInterfaceAddresses()) {
                                 InetAddress bcast = ia.getBroadcast();
                                 if (bcast != null) {
-                                    try { udpSocket.send(new DatagramPacket(data, data.length, bcast, 8081)); } catch (Exception ignored) {}
+                                    try {
+                                        discoverySocket.send(new DatagramPacket(data, data.length, bcast, DISCOVERY_PORT));
+                                    } catch (Exception ignored) {}
                                 }
                             }
                         }
@@ -203,7 +347,8 @@ public class PartyServer {
         for (DeviceInfo d : discoveredHosts.values()) {
             try {
                 JSONObject o = new JSONObject();
-                o.put("name", d.name); o.put("ip", d.ip);
+                o.put("name", d.name);
+                o.put("ip", d.ip);
                 arr.put(o);
             } catch (Exception ignored) {}
         }
@@ -221,7 +366,9 @@ public class PartyServer {
             seenIps.add(d.ip);
             try {
                 JSONObject o = new JSONObject();
-                o.put("name", d.name); o.put("ip", d.ip); o.put("connected", true);
+                o.put("name", d.name);
+                o.put("ip", d.ip);
+                o.put("connected", true);
                 arr.put(o);
             } catch (Exception ignored) {}
         }
@@ -229,7 +376,9 @@ public class PartyServer {
             if (seenIps.contains(d.ip)) continue;
             try {
                 JSONObject o = new JSONObject();
-                o.put("name", d.name); o.put("ip", d.ip); o.put("connected", false);
+                o.put("name", d.name);
+                o.put("ip", d.ip);
+                o.put("connected", false);
                 arr.put(o);
             } catch (Exception ignored) {}
         }
@@ -242,8 +391,11 @@ public class PartyServer {
         for (String p : path.substring(q + 1).split("&")) {
             int eq = p.indexOf('=');
             if (eq > 0 && p.substring(0, eq).equals(key)) {
-                try { return URLDecoder.decode(p.substring(eq + 1), "UTF-8"); }
-                catch (Exception e) { return p.substring(eq + 1); }
+                try {
+                    return URLDecoder.decode(p.substring(eq + 1), "UTF-8");
+                } catch (Exception e) {
+                    return p.substring(eq + 1);
+                }
             }
         }
         return null;
@@ -256,12 +408,17 @@ public class PartyServer {
             OutputStream out = socket.getOutputStream();
 
             String requestLine = in.readLine();
-            if (requestLine == null) { socket.close(); return; }
+            if (requestLine == null) {
+                socket.close();
+                return;
+            }
 
             String rangeHeader = null;
             String line;
             while ((line = in.readLine()) != null && !line.isEmpty()) {
-                if (line.toLowerCase().startsWith("range:")) rangeHeader = line.substring(6).trim();
+                if (line.toLowerCase().startsWith("range:")) {
+                    rangeHeader = line.substring(6).trim();
+                }
             }
 
             String[] parts = requestLine.split(" ");
@@ -302,7 +459,11 @@ public class PartyServer {
 
     private void sendJson(OutputStream out, String body) throws IOException {
         byte[] bytes = body.getBytes("UTF-8");
-        String headers = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-store, no-cache\r\nContent-Length: " + bytes.length + "\r\n\r\n";
+        String headers = "HTTP/1.1 200 OK\r\n" +
+                "Content-Type: application/json\r\n" +
+                "Access-Control-Allow-Origin: *\r\n" +
+                "Cache-Control: no-store, no-cache\r\n" +
+                "Content-Length: " + bytes.length + "\r\n\r\n";
         out.write(headers.getBytes("UTF-8"));
         out.write(bytes);
         out.flush();
@@ -368,7 +529,10 @@ public class PartyServer {
             }
             out.flush();
         } catch (Exception e) {
-            try { out.write("HTTP/1.1 404 Not Found\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\n\r\n".getBytes("UTF-8")); out.flush(); } catch (Exception ignored) {}
+            try {
+                out.write("HTTP/1.1 404 Not Found\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\n\r\n".getBytes("UTF-8"));
+                out.flush();
+            } catch (Exception ignored) {}
         } finally {
             try { if (fis != null) fis.close(); } catch (Exception ignored) {}
             try { if (afd != null) afd.close(); } catch (Exception ignored) {}
