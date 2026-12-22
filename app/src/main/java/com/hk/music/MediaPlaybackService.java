@@ -40,6 +40,7 @@ public class MediaPlaybackService extends Service {
                 isPlaying = intent.getBooleanExtra("playing", false);
             } else if (ACTION_PREV.equals(action) || ACTION_TOGGLE.equals(action) || ACTION_NEXT.equals(action)) {
                 Intent cmd = new Intent(ACTION_BROADCAST_CMD);
+                cmd.setPackage(getPackageName()); // Fixes Android 13/14 notification button clicks
                 cmd.putExtra("cmd", action);
                 sendBroadcast(cmd);
             }
