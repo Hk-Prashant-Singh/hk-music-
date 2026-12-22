@@ -10,7 +10,7 @@ mkdir -p "$REPO_DIR/.github/workflows" \
 
 cd "$REPO_DIR" || exit 1
 
-echo "▶ [1/4] Creating Full-Screen Black HK Music index.html with Live Graphic Analyzer..."
+echo "▶ [1/4] Creating Full-Screen (No Blue BG) HK Music index.html..."
 cat << 'HTML_EOF' > app/src/main/assets/index.html
 <!DOCTYPE html>
 <html lang="en">
@@ -20,32 +20,28 @@ cat << 'HTML_EOF' > app/src/main/assets/index.html
   <title>HK Music</title>
   <style>
     :root {
-      --bg-black: #000000;
-      --card-bg: #08090c;
-      --text-main: #f3f4f6;
-      --text-muted: #7c8290;
+      --bg: #1e2126;
+      --surface: #23262b;
+      --text-main: #f0f2f5;
+      --text-muted: #7d838e;
       --accent-cyan: #00e5ff;
       --accent-purple: #a855f7;
       --accent-red: #ff2a5f;
       --shadow-light: rgba(255, 255, 255, 0.04);
-      --shadow-dark: rgba(0, 0, 0, 0.85);
-      --btn-bg: #111318;
-      --track-bg: #181a20;
-      --dial-glow: -10px -10px 35px rgba(168, 85, 247, 0.4), 10px 10px 35px rgba(0, 229, 255, 0.3);
-      --panel-bg: rgba(6, 7, 10, 0.98);
+      --shadow-dark: rgba(0, 0, 0, 0.72);
+      --track-bg: #15171b;
+      --dial-glow: -12px -12px 42px rgba(168, 85, 247, 0.4), 12px 12px 42px rgba(0, 229, 255, 0.28);
     }
 
     body.light {
-      --bg-black: #d9dee4;
-      --card-bg: #d9dee4;
+      --bg: #d9dee4;
+      --surface: #d9dee4;
       --text-main: #1f2937;
       --text-muted: #6b7280;
       --shadow-light: rgba(255, 255, 255, 0.85);
       --shadow-dark: rgba(163, 177, 198, 0.65);
-      --btn-bg: #d9dee4;
       --track-bg: #c1c7d0;
       --dial-glow: -10px -10px 28px rgba(168, 85, 247, 0.3), 10px 10px 28px rgba(0, 229, 255, 0.25);
-      --panel-bg: rgba(217, 222, 228, 0.98);
     }
 
     * {
@@ -60,38 +56,61 @@ cat << 'HTML_EOF' > app/src/main/assets/index.html
     html, body {
       width: 100%;
       height: 100%;
-      background: var(--bg-black);
+      background: var(--bg);
+      color: var(--text-main);
       overflow: hidden;
     }
 
-    /* Full Screen App Layout */
-    .player-card {
+    /* Full Screen Edge-to-Edge Container (NO Blue Background, NO Box Frame) */
+    .app-root {
       width: 100vw;
       height: 100vh;
-      background: var(--bg-black);
-      padding: 22px 22px 30px;
+      background: var(--bg);
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      overflow: hidden;
       position: relative;
     }
 
-    .card-topbar {
+    /* Fixed Top Bar */
+    .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding-top: 8px;
+      padding: 16px 20px 10px;
+      background: var(--bg);
+      z-index: 10;
     }
-    .topbar-right { display: flex; gap: 12px; }
-
+    .topbar-tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--track-bg);
+      padding: 4px;
+      border-radius: 99px;
+    }
+    .tab-pill {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 99px;
+      cursor: pointer;
+    }
+    .tab-pill.active {
+      background: var(--surface);
+      color: var(--accent-cyan);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    }
     .icon-btn {
-      width: 40px;
-      height: 40px;
+      width: 38px;
+      height: 38px;
       border-radius: 50%;
-      border: 1px solid rgba(255,255,255,0.06);
-      background: var(--btn-bg);
+      border: none;
+      background: var(--surface);
       color: var(--text-main);
-      font-size: 16px;
+      font-size: 15px;
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -103,34 +122,45 @@ cat << 'HTML_EOF' > app/src/main/assets/index.html
       box-shadow: inset 3px 3px 6px var(--shadow-dark), inset -2px -2px 5px var(--shadow-light);
     }
 
-    .view {
-      display: none;
-      flex-direction: column;
+    /* Horizontal Swipe Slider */
+    .pages-track {
+      display: flex;
+      width: 300vw;
       flex: 1;
+      transition: transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+    .page {
+      width: 100vw;
+      height: 100%;
+      padding: 12px 22px 28px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* PAGE 1: PLAYER */
+    .player-page {
       justify-content: space-between;
     }
-    .view.active { display: flex; }
-
-    .header { text-align: center; margin-top: 10px; }
+    .header { text-align: center; margin-top: 6px; }
     .playlist-tag {
-      font-size: 11px;
+      font-size: 10px;
       letter-spacing: 1.4px;
       text-transform: uppercase;
       color: var(--accent-cyan);
       margin-bottom: 6px;
+      font-weight: 600;
     }
     .song-title {
-      font-size: 21px;
+      font-size: 20px;
       font-weight: 700;
       color: var(--text-main);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      padding: 0 10px;
     }
-    .artist-name { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+    .artist-name { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
 
-    /* Center Dial with Real-Time Graphic Analyzer */
     .dial-section {
       display: flex;
       align-items: center;
@@ -139,53 +169,43 @@ cat << 'HTML_EOF' > app/src/main/assets/index.html
       margin: auto 0;
     }
     .dial-outer {
-      width: 230px;
-      height: 230px;
+      width: 220px;
+      height: 220px;
       border-radius: 50%;
-      background: var(--btn-bg);
-      box-shadow: var(--dial-glow), -6px -6px 14px var(--shadow-light), 8px 8px 20px var(--shadow-dark);
+      background: var(--surface);
+      box-shadow: var(--dial-glow), -6px -6px 14px var(--shadow-light), 8px 8px 18px var(--shadow-dark);
       display: flex;
       align-items: center;
       justify-content: center;
-      border: 1px solid rgba(0, 229, 255, 0.12);
     }
     .dial-inner {
-      width: 198px;
-      height: 198px;
+      width: 188px;
+      height: 188px;
       border-radius: 50%;
-      background: radial-gradient(circle at 30% 30%, #1c162b, #050608);
-      box-shadow: inset 4px 4px 14px rgba(0,0,0,0.9), inset -2px -2px 10px rgba(168,85,247,0.3);
+      background: radial-gradient(circle at 35% 30%, #2e2640, #16181e);
+      box-shadow: inset 5px 5px 14px rgba(0,0,0,0.85), inset -2px -2px 10px rgba(168,85,247,0.3);
       display: flex;
       align-items: center;
       justify-content: center;
-      overflow: hidden;
     }
-    #analyzerCanvas {
-      width: 150px;
-      height: 100px;
-    }
-
+    #analyzerCanvas { width: 140px; height: 90px; }
     .dial-badge {
       position: absolute;
-      right: 10px;
-      top: 10px;
+      right: 4px;
+      top: 14px;
       width: 44px;
       height: 44px;
       border-radius: 50%;
-      border: 1px solid rgba(168,85,247,0.35);
-      background: var(--btn-bg);
-      box-shadow: -3px -3px 7px var(--shadow-light), 3px 3px 8px var(--shadow-dark);
+      border: none;
+      background: var(--surface);
+      box-shadow: -4px -4px 8px var(--shadow-light), 4px 4px 10px var(--shadow-dark);
       color: var(--accent-purple);
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
     }
-    .dial-badge.active {
-      color: var(--accent-cyan);
-      border-color: var(--accent-cyan);
-    }
+    .dial-badge.active { color: var(--accent-cyan); }
 
-    .progress-wrap { width: 100%; margin-bottom: 10px; }
     .progress-times {
       display: flex;
       justify-content: space-between;
@@ -205,24 +225,23 @@ cat << 'HTML_EOF' > app/src/main/assets/index.html
       height: 100%;
       width: 0%;
       background: linear-gradient(90deg, var(--accent-purple), var(--accent-cyan));
-      box-shadow: 0 0 12px var(--accent-cyan);
     }
     .secondary-controls {
       display: flex;
       justify-content: center;
-      gap: 28px;
-      margin: 16px 0;
+      gap: 26px;
+      margin: 16px 0 20px;
     }
     .mini-btn {
       width: 38px;
       height: 38px;
       border-radius: 50%;
       border: none;
-      background: var(--btn-bg);
+      background: var(--surface);
       color: var(--text-muted);
-      font-size: 15px;
+      font-size: 14px;
       cursor: pointer;
-      box-shadow: -4px -4px 8px var(--shadow-light), 4px 4px 8px var(--shadow-dark);
+      box-shadow: -4px -4px 8px var(--shadow-light), 4px 4px 9px var(--shadow-dark);
     }
     .mini-btn.active { color: var(--accent-cyan); }
 
@@ -230,96 +249,131 @@ cat << 'HTML_EOF' > app/src/main/assets/index.html
       display: flex;
       align-items: center;
       justify-content: space-around;
-      margin-bottom: 6px;
     }
     .ctrl-btn {
-      width: 58px;
-      height: 58px;
+      width: 56px;
+      height: 56px;
       border-radius: 50%;
-      border: 1px solid rgba(255,255,255,0.05);
-      background: var(--btn-bg);
+      border: none;
+      background: var(--surface);
       color: var(--text-main);
       font-size: 18px;
       cursor: pointer;
       box-shadow: -6px -6px 12px var(--shadow-light), 6px 6px 14px var(--shadow-dark);
     }
     .ctrl-btn.play-btn {
-      width: 74px;
-      height: 74px;
+      width: 72px;
+      height: 72px;
       font-size: 24px;
       color: var(--accent-cyan);
-      box-shadow: 0 0 22px rgba(0, 229, 255, 0.25), -6px -6px 14px var(--shadow-light), 6px 6px 16px var(--shadow-dark);
+      box-shadow: 0 0 20px rgba(0,229,255,0.22), -6px -6px 14px var(--shadow-light), 6px 6px 16px var(--shadow-dark);
     }
 
-    /* Playlist */
-    .now-playing-banner {
-      background: linear-gradient(90deg, rgba(168,85,247,0.22), rgba(0,229,255,0.14));
-      border-radius: 16px;
-      padding: 14px 16px;
+    /* LIST & FOLDERS PAGES */
+    .list-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-top: 14px;
-      cursor: pointer;
+      margin-bottom: 12px;
     }
-    .banner-info .title { font-size: 14px; font-weight: 600; color: var(--text-main); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .banner-info .sub { font-size: 11px; color: var(--text-muted); }
-    .playlist-header { margin: 16px 0 8px; }
-    .playlist-header h2 { font-size: 17px; color: var(--text-main); }
-    .playlist-header span { font-size: 11px; color: var(--text-muted); }
-    .track-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-bottom: 20px; }
-    .track-item {
+    .list-header h2 { font-size: 17px; }
+    .list-header span { font-size: 11px; color: var(--text-muted); }
+    .scroll-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-bottom: 20px;
+    }
+    .list-item {
       display: flex;
       align-items: center;
       gap: 12px;
       padding: 12px 14px;
       border-radius: 14px;
+      background: var(--surface);
       cursor: pointer;
-      background: rgba(255,255,255,0.02);
     }
-    .track-item.active {
-      background: var(--btn-bg);
-      border: 1px solid rgba(0, 229, 255, 0.25);
+    .list-item.active {
+      border: 1px solid rgba(0,229,255,0.35);
     }
-    .track-num { font-size: 11px; color: var(--text-muted); width: 24px; }
-    .track-item.active .track-num { color: var(--accent-cyan); font-weight: 700; }
-    .t-title { font-size: 13px; color: var(--text-main); max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .t-artist { font-size: 11px; color: var(--text-muted); }
+    .item-idx { font-size: 12px; color: var(--text-muted); width: 26px; }
+    .list-item.active .item-idx { color: var(--accent-cyan); font-weight: 700; }
+    .item-title { font-size: 13px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 72vw; }
+    .item-sub { font-size: 11px; color: var(--text-muted); }
+    .back-folder-btn {
+      border: none;
+      background: var(--surface);
+      color: var(--accent-cyan);
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
 
-    /* Vertical Left-Side EQ Overlay */
+    /* FULL-SCREEN EQ OVERLAY */
     .eq-overlay {
-      position: absolute;
+      position: fixed;
       inset: 0;
-      background: var(--panel-bg);
-      padding: 28px 22px 34px;
+      width: 100vw;
+      height: 100vh;
+      background: var(--bg);
+      padding: 24px 22px 30px;
       display: none;
       flex-direction: column;
       justify-content: space-between;
-      z-index: 30;
+      z-index: 50;
     }
     .eq-overlay.open { display: flex; }
-    .eq-header { display: flex; justify-content: space-between; align-items: center; color: var(--text-main); }
+    .eq-header { display: flex; justify-content: space-between; align-items: center; }
+
+    /* 1-5 Default Sound Preset Buttons */
+    .preset-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 14px 0 8px;
+    }
+    .preset-btn {
+      flex: 1;
+      padding: 10px 4px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.06);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+    .preset-btn.active {
+      color: var(--accent-cyan);
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 12px rgba(0,229,255,0.25);
+    }
+
     .eq-vertical-bank {
       display: flex;
       align-items: center;
-      justify-content: flex-start;
-      gap: 30px;
+      justify-content: space-around;
       flex: 1;
-      padding-left: 8px;
+      padding: 10px 0;
     }
     .v-band {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      height: 360px;
-      gap: 12px;
+      height: 330px;
+      gap: 10px;
     }
     .v-val { font-size: 11px; font-weight: 700; color: var(--accent-cyan); min-width: 44px; text-align: center; }
     .v-slider-wrap { flex: 1; display: flex; align-items: center; justify-content: center; width: 28px; }
     .v-slider {
       -webkit-appearance: none;
-      width: 260px;
+      width: 240px;
       height: 8px;
       border-radius: 99px;
       background: var(--track-bg);
@@ -328,66 +382,55 @@ cat << 'HTML_EOF' > app/src/main/assets/index.html
     }
     .v-slider::-webkit-slider-thumb {
       -webkit-appearance: none;
-      width: 24px;
-      height: 24px;
+      width: 22px;
+      height: 22px;
       border-radius: 50%;
       background: var(--accent-cyan);
-      box-shadow: 0 0 14px var(--accent-cyan);
+      box-shadow: 0 0 12px var(--accent-cyan);
     }
     .v-slider.boost-slider::-webkit-slider-thumb {
       background: var(--accent-red);
-      box-shadow: 0 0 14px var(--accent-red);
+      box-shadow: 0 0 12px var(--accent-red);
     }
     .v-label { font-size: 11px; color: var(--text-muted); font-weight: 600; text-align: center; }
-    .power-btn, .reset-eq-btn {
-      width: 100%;
-      padding: 14px;
-      border-radius: 14px;
-      border: none;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      color: var(--text-main);
-      background: var(--btn-bg);
-    }
-    .power-btn.active {
-      color: #fff;
-      background: linear-gradient(135deg, var(--accent-purple), var(--accent-red));
-    }
   </style>
 </head>
 <body>
 
   <audio id="audioPlayer" crossorigin="anonymous"></audio>
-  <input type="file" id="folderInput" webkitdirectory directory multiple accept="audio/*" style="display: none;" />
 
-  <div class="player-card">
-    <div class="card-topbar">
+  <div class="app-root" id="appRoot">
+    <!-- Top Bar with Swipe Tabs -->
+    <div class="topbar">
       <button class="icon-btn" id="themeToggle" title="Dark/Light">☀️</button>
-      <div class="topbar-right">
-        <button class="icon-btn" id="folderBtn" title="Select Folder">📁</button>
-        <button class="icon-btn" id="viewToggle" title="Playlist">☰</button>
+      <div class="topbar-tabs">
+        <button class="tab-pill active" data-page="0">Player</button>
+        <button class="tab-pill" data-page="1">All List</button>
+        <button class="tab-pill" data-page="2">Folders</button>
       </div>
+      <button class="icon-btn" id="openEqTop" title="EQ">EQ</button>
     </div>
 
-    <div class="view active" id="nowPlayingView">
-      <div class="header">
-        <div class="playlist-tag" id="playlistTag">HK Music • Auto Scan</div>
-        <div class="song-title" id="npTitle">Pathfinder</div>
-        <div class="artist-name" id="npArtist">Scanning audio...</div>
-      </div>
-
-      <div class="dial-section">
-        <div class="dial-outer">
-          <div class="dial-inner">
-            <canvas id="analyzerCanvas" width="150" height="100"></canvas>
-          </div>
+    <!-- 3 Full-Screen Swipeable Pages -->
+    <div class="pages-track" id="pagesTrack">
+      <!-- PAGE 0: PLAYER -->
+      <div class="page player-page">
+        <div class="header">
+          <div class="playlist-tag" id="playlistTag">HK MUSIC • READY</div>
+          <div class="song-title" id="npTitle">Waiting for Audio...</div>
+          <div class="artist-name" id="npArtist">Grant storage permission to auto-scan</div>
         </div>
-        <button class="dial-badge" id="eqBtn">EQ</button>
-      </div>
 
-      <div>
-        <div class="progress-wrap">
+        <div class="dial-section">
+          <div class="dial-outer">
+            <div class="dial-inner">
+              <canvas id="analyzerCanvas" width="140" height="90"></canvas>
+            </div>
+          </div>
+          <button class="dial-badge" id="eqBtn">EQ</button>
+        </div>
+
+        <div>
           <div class="progress-times">
             <span id="currTime">0:00</span>
             <span id="durTime">0:00</span>
@@ -395,42 +438,56 @@ cat << 'HTML_EOF' > app/src/main/assets/index.html
           <div class="progress-bar" id="progressBar">
             <div class="progress-fill" id="progressFill"></div>
           </div>
-        </div>
 
-        <div class="secondary-controls">
-          <button class="mini-btn" id="shuffleBtn">⇄</button>
-          <button class="mini-btn" id="favBtn">♥</button>
-          <button class="mini-btn" id="repeatBtn">↻</button>
-        </div>
+          <div class="secondary-controls">
+            <button class="mini-btn" id="shuffleBtn">⇄</button>
+            <button class="mini-btn" id="favBtn">♥</button>
+            <button class="mini-btn" id="repeatBtn">↻</button>
+          </div>
 
-        <div class="main-controls">
-          <button class="ctrl-btn" id="prevBtn">◀◀</button>
-          <button class="ctrl-btn play-btn" id="playBtn">▶</button>
-          <button class="ctrl-btn" id="nextBtn">▶▶</button>
+          <div class="main-controls">
+            <button class="ctrl-btn" id="prevBtn">◀◀</button>
+            <button class="ctrl-btn play-btn" id="playBtn">▶</button>
+            <button class="ctrl-btn" id="nextBtn">▶▶</button>
+          </div>
         </div>
+      </div>
+
+      <!-- PAGE 1: ALL AUDIO LIST -->
+      <div class="page">
+        <div class="list-header">
+          <h2>All Audio</h2>
+          <span id="allCount">0 songs</span>
+        </div>
+        <div class="scroll-list" id="allListEl"></div>
+      </div>
+
+      <!-- PAGE 2: FOLDERS -->
+      <div class="page">
+        <div class="list-header">
+          <h2 id="folderTitle">Folders</h2>
+          <button class="back-folder-btn" id="backFoldersBtn" style="display:none;">← All Folders</button>
+          <span id="folderCount">0 folders</span>
+        </div>
+        <div class="scroll-list" id="folderListEl"></div>
       </div>
     </div>
 
-    <div class="view" id="playlistView">
-      <div class="now-playing-banner" id="backToPlayer">
-        <div class="banner-info">
-          <div class="title" id="bannerTitle">Pathfinder</div>
-          <div class="sub" id="bannerArtist">Tap to return</div>
-        </div>
-        <div style="color: var(--accent-cyan); font-weight: bold;">❚❚</div>
-      </div>
-      <div class="playlist-header">
-        <h2>Audio Library</h2>
-        <span id="trackCountLabel">0 tracks found</span>
-      </div>
-      <div class="track-list" id="trackList"></div>
-    </div>
-
+    <!-- FULL-SCREEN EQUALIZER WITH 1-5 PRESETS -->
     <div class="eq-overlay" id="eqOverlay">
       <div class="eq-header">
         <h3>Equalizer & Power</h3>
         <button class="icon-btn" id="closeEqBtn">✕</button>
       </div>
+
+      <div class="preset-row" id="presetRow">
+        <button class="preset-btn active" data-p="1">1<br>Normal</button>
+        <button class="preset-btn" data-p="2">2<br>Bass</button>
+        <button class="preset-btn" data-p="3">3<br>Vocal</button>
+        <button class="preset-btn" data-p="4">4<br>DJ</button>
+        <button class="preset-btn" data-p="5">5<br>Power</button>
+      </div>
+
       <div class="eq-vertical-bank">
         <div class="v-band">
           <span class="v-val" id="bassVal">0 dB</span>
@@ -453,19 +510,19 @@ cat << 'HTML_EOF' > app/src/main/assets/index.html
           <span class="v-label">Power<br>Boost</span>
         </div>
       </div>
-      <div style="display: flex; gap: 10px;">
-        <button class="power-btn" id="turboBtn">⚡ MAX POWER</button>
-        <button class="reset-eq-btn" id="resetEqBtn">Reset EQ</button>
-      </div>
     </div>
   </div>
 
   <script>
-    let tracks = [{ title: "Pathfinder (Demo)", artist: "Allow storage or tap 📁", url: null, freq: 220 }];
-    let currentIndex = 0, isPlaying = false, isShuffle = false, isRepeat = false;
+    let allTracks = [];
+    let currentQueue = [];
+    let currentIndex = 0;
+    let currentPage = 0;
+    let isPlaying = false, isShuffle = false, isRepeat = false;
 
     const audio = document.getElementById('audioPlayer');
-    const folderInput = document.getElementById('folderInput');
+    const pagesTrack = document.getElementById('pagesTrack');
+    const tabPills = document.querySelectorAll('.tab-pill');
     const canvas = document.getElementById('analyzerCanvas');
     const ctx = canvas.getContext('2d');
 
@@ -473,20 +530,36 @@ cat << 'HTML_EOF' > app/src/main/assets/index.html
     let bassFilter = null, midFilter = null, trebleFilter = null;
     let preampGain = null, limiter = null;
 
+    // Navigation & Swipe
+    function goToPage(idx) {
+      currentPage = Math.max(0, Math.min(2, idx));
+      pagesTrack.style.transform = `translateX(-${currentPage * 100}vw)`;
+      tabPills.forEach((p, i) => p.classList.toggle('active', i === currentPage));
+    }
+    tabPills.forEach(p => p.onclick = () => goToPage(Number(p.dataset.page)));
+
+    let touchStartX = 0;
+    const appRoot = document.getElementById('appRoot');
+    appRoot.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, { passive: true });
+    appRoot.addEventListener('touchend', e => {
+      if (document.getElementById('eqOverlay').classList.contains('open')) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 65) goToPage(dx < 0 ? currentPage + 1 : currentPage - 1);
+    }, { passive: true });
+
+    // Web Audio API + Live Graphic Analyzer
     function initAudioContext() {
       if (!audioCtx) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         bassFilter = audioCtx.createBiquadFilter(); bassFilter.type = 'lowshelf'; bassFilter.frequency.value = 100;
         midFilter = audioCtx.createBiquadFilter(); midFilter.type = 'peaking'; midFilter.frequency.value = 1000;
         trebleFilter = audioCtx.createBiquadFilter(); trebleFilter.type = 'highshelf'; trebleFilter.frequency.value = 8000;
-
         preampGain = audioCtx.createGain(); preampGain.gain.value = 1.0;
 
         limiter = audioCtx.createDynamicsCompressor();
         limiter.threshold.value = -2; limiter.knee.value = 12; limiter.ratio.value = 12;
 
-        analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 64;
+        analyser = audioCtx.createAnalyser(); analyser.fftSize = 64;
         dataArray = new Uint8Array(analyser.frequencyBinCount);
 
         bassFilter.connect(midFilter);
@@ -498,137 +571,129 @@ cat << 'HTML_EOF' > app/src/main/assets/index.html
 
         mediaSrc = audioCtx.createMediaElementSource(audio);
         mediaSrc.connect(bassFilter);
-        drawAnalyzer();
       }
       if (audioCtx.state === 'suspended') audioCtx.resume();
     }
 
-    // Real-Time Graphic Spectrum Analyzer
     function drawAnalyzer() {
       requestAnimationFrame(drawAnalyzer);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      const barCount = 16;
-      const barW = (canvas.width / barCount) - 3;
-
-      if (analyser && isPlaying) {
-        analyser.getByteFrequencyData(dataArray);
-      }
-
+      const barCount = 8, barW = 5, gap = 8;
+      const startX = (canvas.width - (barCount * barW + (barCount - 1) * gap)) / 2;
+      if (analyser && isPlaying) analyser.getByteFrequencyData(dataArray);
       for (let i = 0; i < barCount; i++) {
-        let val = 10;
-        if (analyser && isPlaying && dataArray) {
-          val = Math.max(8, (dataArray[i] / 255) * (canvas.height - 10));
-        }
-        const x = i * (barW + 3) + 2;
-        const y = (canvas.height - val) / 2;
-
-        const grad = ctx.createLinearGradient(0, y, 0, y + val);
-        grad.addColorStop(0, '#00e5ff');
-        grad.addColorStop(1, '#a855f7');
+        let h = 14;
+        if (analyser && isPlaying && dataArray) h = Math.max(12, (dataArray[i * 2] / 255) * 66);
+        const x = startX + i * (barW + gap), y = (canvas.height - h) / 2;
+        const grad = ctx.createLinearGradient(0, y, 0, y + h);
+        grad.addColorStop(0, '#00e5ff'); grad.addColorStop(1, '#a855f7');
         ctx.fillStyle = grad;
-        ctx.fillRect(x, y, barW, val);
+        ctx.beginPath(); ctx.roundRect(x, y, barW, h, 3); ctx.fill();
       }
     }
     drawAnalyzer();
 
-    // Called automatically by Android Java after Storage Permission is granted
-    window.loadDeviceTracks = function(jsonList) {
-      if (!jsonList || !jsonList.length) return;
-      tracks = jsonList;
-      document.getElementById('playlistTag').textContent = `Auto Detected (${tracks.length} songs)`;
-      document.getElementById('trackCountLabel').textContent = `${tracks.length} audio files detected`;
-      loadTrack(0);
+    // Native Android MediaStore Auto-Scan Callback
+    window.loadDeviceTracks = function(list) {
+      allTracks = list || [];
+      currentQueue = [...allTracks];
+      document.getElementById('playlistTag').textContent = `AUTO DETECTED • ${allTracks.length} SONGS`;
+      document.getElementById('allCount').textContent = `${allTracks.length} songs`;
+      renderAllList();
+      renderFolders();
+      if (currentQueue.length > 0) loadTrack(0, false);
     };
 
-    const npTitle = document.getElementById('npTitle');
-    const npArtist = document.getElementById('npArtist');
-    const bannerTitle = document.getElementById('bannerTitle');
-    const bannerArtist = document.getElementById('bannerArtist');
-    const currTime = document.getElementById('currTime');
-    const durTime = document.getElementById('durTime');
-    const progressFill = document.getElementById('progressFill');
-    const playBtn = document.getElementById('playBtn');
-    const trackListEl = document.getElementById('trackList');
+    function renderAllList() {
+      const el = document.getElementById('allListEl');
+      el.innerHTML = '';
+      allTracks.forEach((t, i) => {
+        const div = document.createElement('div');
+        div.className = 'list-item';
+        div.innerHTML = `<div class="item-idx">${String(i+1).padStart(2,'0')}</div><div><div class="item-title">${t.title}</div><div class="item-sub">${t.folder} • ${t.artist}</div></div>`;
+        div.onclick = () => { currentQueue = [...allTracks]; loadTrack(i, true); goToPage(0); };
+        el.appendChild(div);
+      });
+    }
 
+    function renderFolders() {
+      const el = document.getElementById('folderListEl');
+      const backBtn = document.getElementById('backFoldersBtn');
+      const fTitle = document.getElementById('folderTitle');
+      const fCount = document.getElementById('folderCount');
+
+      backBtn.style.display = 'none';
+      fTitle.textContent = 'Folders';
+      el.innerHTML = '';
+
+      const map = {};
+      allTracks.forEach(t => {
+        const f = t.folder || 'Internal Storage';
+        if (!map[f]) map[f] = [];
+        map[f].push(t);
+      });
+
+      const names = Object.keys(map).sort();
+      fCount.textContent = `${names.length} folders`;
+
+      names.forEach(name => {
+        const div = document.createElement('div');
+        div.className = 'list-item';
+        div.innerHTML = `<div class="item-idx">📁</div><div><div class="item-title">${name}</div><div class="item-sub">${map[name].length} audio files</div></div>`;
+        div.onclick = () => openFolder(name, map[name]);
+        el.appendChild(div);
+      });
+    }
+
+    function openFolder(name, tracks) {
+      const el = document.getElementById('folderListEl');
+      const backBtn = document.getElementById('backFoldersBtn');
+      const fTitle = document.getElementById('folderTitle');
+      const fCount = document.getElementById('folderCount');
+
+      backBtn.style.display = 'inline-block';
+      fTitle.textContent = name;
+      fCount.textContent = `${tracks.length} songs`;
+      el.innerHTML = '';
+
+      tracks.forEach((t, i) => {
+        const div = document.createElement('div');
+        div.className = 'list-item';
+        div.innerHTML = `<div class="item-idx">${String(i+1).padStart(2,'0')}</div><div><div class="item-title">${t.title}</div><div class="item-sub">${t.artist}</div></div>`;
+        div.onclick = () => { currentQueue = [...tracks]; loadTrack(i, true); goToPage(0); };
+        el.appendChild(div);
+      });
+    }
+    document.getElementById('backFoldersBtn').onclick = renderFolders;
+
+    // Playback
     function fmt(s) {
       if (isNaN(s)) return "0:00";
       return `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
     }
-
-    function loadTrack(idx) {
-      currentIndex = (idx + tracks.length) % tracks.length;
-      const t = tracks[currentIndex];
-      npTitle.textContent = bannerTitle.textContent = t.title;
-      npArtist.textContent = bannerArtist.textContent = t.artist || 'Local Audio';
-      progressFill.style.width = '0%';
-      currTime.textContent = '0:00';
-      if (t.url) {
-        audio.src = t.url;
-        audio.load();
-      }
-      renderList();
-      if (isPlaying && t.url) {
+    function loadTrack(idx, autoPlay) {
+      if (!currentQueue.length) return;
+      currentIndex = (idx + currentQueue.length) % currentQueue.length;
+      const t = currentQueue[currentIndex];
+      document.getElementById('npTitle').textContent = t.title;
+      document.getElementById('npArtist').textContent = `${t.folder} • ${t.artist}`;
+      audio.src = t.url;
+      audio.load();
+      if (autoPlay) {
+        isPlaying = true;
+        document.getElementById('playBtn').textContent = '❚❚';
         initAudioContext();
         audio.play();
       }
     }
-
-    function togglePlay() {
+    document.getElementById('playBtn').onclick = () => {
+      if (!currentQueue.length) return;
       isPlaying = !isPlaying;
-      playBtn.textContent = isPlaying ? '❚❚' : '▶';
-      if (isPlaying) {
-        initAudioContext();
-        if (tracks[currentIndex].url) audio.play();
-      } else {
-        audio.pause();
-      }
-    }
-
-    function renderList() {
-      trackListEl.innerHTML = '';
-      tracks.forEach((t, i) => {
-        const el = document.createElement('div');
-        el.className = `track-item ${i === currentIndex ? 'active' : ''}`;
-        el.innerHTML = `<div class="track-num">${String(i+1).padStart(2,'0')}</div><div><div class="t-title">${t.title}</div><div class="t-artist">${t.artist || 'Local Audio'}</div></div>`;
-        el.onclick = () => { loadTrack(i); if (!isPlaying) togglePlay(); switchView(true); };
-        trackListEl.appendChild(el);
-      });
-    }
-
-    document.getElementById('folderBtn').onclick = () => folderInput.click();
-    folderInput.onchange = (e) => {
-      const files = Array.from(e.target.files).filter(f => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|flac)$/i.test(f.name));
-      if (!files.length) return;
-      tracks = files.map(f => ({ title: f.name.replace(/\.[^/.]+$/, ''), artist: 'Local Folder', url: URL.createObjectURL(f) }));
-      document.getElementById('playlistTag').textContent = `Local Folder (${tracks.length})`;
-      document.getElementById('trackCountLabel').textContent = `${tracks.length} tracks loaded`;
-      loadTrack(0);
-      if (!isPlaying) togglePlay();
+      document.getElementById('playBtn').textContent = isPlaying ? '❚❚' : '▶';
+      if (isPlaying) { initAudioContext(); audio.play(); } else audio.pause();
     };
-
-    audio.ontimeupdate = () => {
-      if (audio.duration) {
-        progressFill.style.width = `${(audio.currentTime / audio.duration) * 100}%`;
-        currTime.textContent = fmt(audio.currentTime);
-        durTime.textContent = fmt(audio.duration);
-      }
-    };
-    audio.onended = () => {
-      if (isRepeat) { audio.currentTime = 0; audio.play(); }
-      else if (isShuffle) loadTrack(Math.floor(Math.random() * tracks.length));
-      else loadTrack(currentIndex + 1);
-    };
-
-    document.getElementById('progressBar').onclick = (e) => {
-      if (!audio.duration) return;
-      const r = e.currentTarget.getBoundingClientRect();
-      audio.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * audio.duration;
-    };
-
-    playBtn.onclick = togglePlay;
-    document.getElementById('prevBtn').onclick = () => loadTrack(currentIndex - 1);
-    document.getElementById('nextBtn').onclick = () => loadTrack(isShuffle ? Math.floor(Math.random()*tracks.length) : currentIndex + 1);
+    document.getElementById('prevBtn').onclick = () => loadTrack(currentIndex - 1, true);
+    document.getElementById('nextBtn').onclick = () => loadTrack(isShuffle ? Math.floor(Math.random()*currentQueue.length) : currentIndex + 1, true);
     document.getElementById('shuffleBtn').onclick = function() { isShuffle = !isShuffle; this.classList.toggle('active', isShuffle); };
     document.getElementById('favBtn').onclick = function() { this.classList.toggle('active'); };
     document.getElementById('repeatBtn').onclick = function() { isRepeat = !isRepeat; this.classList.toggle('active', isRepeat); };
@@ -637,24 +702,38 @@ cat << 'HTML_EOF' > app/src/main/assets/index.html
       this.textContent = document.body.classList.contains('light') ? '🌙' : '☀️';
     };
 
-    function switchView(showPlayer) {
-      document.getElementById('nowPlayingView').classList.toggle('active', showPlayer);
-      document.getElementById('playlistView').classList.toggle('active', !showPlayer);
-      document.getElementById('viewToggle').classList.toggle('active', !showPlayer);
-    }
-    document.getElementById('viewToggle').onclick = () => switchView(!document.getElementById('nowPlayingView').classList.contains('active'));
-    document.getElementById('backToPlayer').onclick = () => switchView(true);
+    audio.ontimeupdate = () => {
+      if (audio.duration) {
+        document.getElementById('progressFill').style.width = `${(audio.currentTime / audio.duration) * 100}%`;
+        document.getElementById('currTime').textContent = fmt(audio.currentTime);
+        document.getElementById('durTime').textContent = fmt(audio.duration);
+      }
+    };
+    audio.onended = () => {
+      if (isRepeat) { audio.currentTime = 0; audio.play(); }
+      else if (isShuffle) loadTrack(Math.floor(Math.random()*currentQueue.length), true);
+      else loadTrack(currentIndex + 1, true);
+    };
+    document.getElementById('progressBar').onclick = e => {
+      if (!audio.duration) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      audio.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * audio.duration;
+    };
 
+    // EQ Overlay + 1-5 Presets
     const eqOverlay = document.getElementById('eqOverlay');
-    const eqBtn = document.getElementById('eqBtn');
     const bassSlider = document.getElementById('bassSlider');
     const midSlider = document.getElementById('midSlider');
     const trebleSlider = document.getElementById('trebleSlider');
     const boostSlider = document.getElementById('boostSlider');
-    const turboBtn = document.getElementById('turboBtn');
 
-    eqBtn.onclick = () => { initAudioContext(); eqOverlay.classList.add('open'); eqBtn.classList.add('active'); };
-    document.getElementById('closeEqBtn').onclick = () => { eqOverlay.classList.remove('open'); eqBtn.classList.remove('active'); };
+    const presets = {
+      1: [0, 0, 0, 100],
+      2: [12, 2, 4, 160],
+      3: [2, 8, 6, 130],
+      4: [10, 4, 9, 200],
+      5: [14, 6, 11, 240]
+    };
 
     function applyEQ() {
       initAudioContext();
@@ -667,54 +746,47 @@ cat << 'HTML_EOF' > app/src/main/assets/index.html
       document.getElementById('trebleVal').textContent = `${trebleSlider.value} dB`;
       document.getElementById('boostVal').textContent = `${boostSlider.value}%`;
     }
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const [b, m, t, p] = presets[btn.dataset.p];
+        bassSlider.value = b; midSlider.value = m; trebleSlider.value = t; boostSlider.value = p;
+        applyEQ();
+      };
+    });
+
     bassSlider.oninput = midSlider.oninput = trebleSlider.oninput = boostSlider.oninput = applyEQ;
-
-    turboBtn.onclick = () => {
-      turboBtn.classList.toggle('active');
-      if (turboBtn.classList.contains('active')) {
-        bassSlider.value = 12; midSlider.value = 6; trebleSlider.value = 10; boostSlider.value = 220;
-      } else {
-        bassSlider.value = 0; midSlider.value = 0; trebleSlider.value = 0; boostSlider.value = 100;
-      }
-      applyEQ();
-    };
-    document.getElementById('resetEqBtn').onclick = () => {
-      turboBtn.classList.remove('active');
-      bassSlider.value = 0; midSlider.value = 0; trebleSlider.value = 0; boostSlider.value = 100;
-      applyEQ();
-    };
-
-    loadTrack(0);
+    document.getElementById('eqBtn').onclick = () => { initAudioContext(); eqOverlay.classList.add('open'); };
+    document.getElementById('openEqTop').onclick = () => { initAudioContext(); eqOverlay.classList.add('open'); };
+    document.getElementById('closeEqBtn').onclick = () => eqOverlay.classList.remove('open');
   </script>
 </body>
 </html>
 HTML_EOF
 
-echo "▶ [2/4] Updating MainActivity.java (Storage Permission + Auto MediaStore Scan)..."
+echo "▶ [2/4] Updating MainActivity.java (First-Time Storage Permission + Folder Grouping)..."
 cat << 'JAVA_EOF' > app/src/main/java/com/hk/music/MainActivity.java
 package com.hk.music;
 
 import android.Manifest;
 import android.app.Activity;
-import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
-import android.webkit.ValueCallback;
-import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.File;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private WebView webView;
-    private ValueCallback<Uri[]> filePathCallback;
-    private static final int FILE_CHOOSER_RESULT_CODE = 1001;
     private static final int PERM_REQ_CODE = 2001;
 
     @Override
@@ -735,28 +807,14 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                checkStoragePermissionAndScan();
-            }
-        });
-
-        webView.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public boolean onShowFileChooser(WebView wv, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
-                filePathCallback = callback;
-                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("audio/*");
-                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                startActivityForResult(Intent.createChooser(intent, "Select Audio Files"), FILE_CHOOSER_RESULT_CODE);
-                return true;
+                checkPermissionAndScan();
             }
         });
 
         webView.loadUrl("file:///android_asset/index.html");
     }
 
-    private void checkStoragePermissionAndScan() {
+    private void checkPermissionAndScan() {
         String perm = (Build.VERSION.SDK_INT >= 33)
                 ? Manifest.permission.READ_MEDIA_AUDIO
                 : Manifest.permission.READ_EXTERNAL_STORAGE;
@@ -764,7 +822,7 @@ public class MainActivity extends Activity {
         if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{perm}, PERM_REQ_CODE);
         } else {
-            scanAudioFiles();
+            scanAllAudio();
         }
     }
 
@@ -772,11 +830,11 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == PERM_REQ_CODE && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            scanAudioFiles();
+            scanAllAudio();
         }
     }
 
-    private void scanAudioFiles() {
+    private void scanAllAudio() {
         JSONArray arr = new JSONArray();
         Uri uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
         String[] proj = {
@@ -784,7 +842,7 @@ public class MainActivity extends Activity {
                 MediaStore.Audio.Media.ARTIST,
                 MediaStore.Audio.Media.DATA
         };
-        Cursor cursor = getContentResolver().query(uri, proj, MediaStore.Audio.Media.IS_MUSIC + "!= 0", null, null);
+        Cursor cursor = getContentResolver().query(uri, proj, MediaStore.Audio.Media.IS_MUSIC + "!= 0", null, MediaStore.Audio.Media.TITLE + " ASC");
         if (cursor != null) {
             while (cursor.moveToNext()) {
                 try {
@@ -792,9 +850,12 @@ public class MainActivity extends Activity {
                     String artist = cursor.getString(1);
                     String path = cursor.getString(2);
                     if (path != null) {
+                        File f = new File(path);
+                        String folder = (f.getParentFile() != null) ? f.getParentFile().getName() : "Internal Storage";
                         JSONObject obj = new JSONObject();
-                        obj.put("title", title != null ? title : "Unknown Track");
+                        obj.put("title", title != null ? title : f.getName());
                         obj.put("artist", (artist != null && !artist.equals("<unknown>")) ? artist : "Local Audio");
+                        obj.put("folder", folder);
                         obj.put("url", "file://" + path);
                         arr.put(obj);
                     }
@@ -807,25 +868,6 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == FILE_CHOOSER_RESULT_CODE && filePathCallback != null) {
-            Uri[] results = null;
-            if (resultCode == RESULT_OK && data != null) {
-                if (data.getClipData() != null) {
-                    int count = data.getClipData().getItemCount();
-                    results = new Uri[count];
-                    for (int i = 0; i < count; i++) results[i] = data.getClipData().getItemAt(i).getUri();
-                } else if (data.getData() != null) {
-                    results = new Uri[]{ data.getData() };
-                }
-            }
-            filePathCallback.onReceiveValue(results);
-            filePathCallback = null;
-        }
-    }
-
-    @Override
     public void onBackPressed() {
         if (webView.canGoBack()) webView.goBack();
         else super.onBackPressed();
@@ -833,13 +875,13 @@ public class MainActivity extends Activity {
 }
 JAVA_EOF
 
-echo "▶ [3/4] Committing & Pushing to GitHub..."
+echo "▶ [3/4] Pushing to GitHub..."
 git add .
-git commit -m "Full screen pure black UI + Storage Permission + Auto Scan + Live Graphic Analyzer"
+git commit -m "Full screen no blue BG + Swipe Player/All List/Folders + 1-5 EQ Presets"
 git branch -M main
 git push -u origin main --force
 
-echo "✔ DONE! GitHub Actions se naya APK download karein:"
+echo "✔ DONE! GitHub Actions se APK download karein:"
 echo "https://github.com/Hk-Prashant-Singh/hk-music-/actions"
 EOF
 chmod +x $PREFIX/bin/hk-music
