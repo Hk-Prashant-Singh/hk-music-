@@ -165,7 +165,7 @@ public class MainActivity extends Activity {
         });
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
 
-        // Direct YouTube WebView (Host Only - Smooth Playback, No Buggy Ad-Skip)
+        // Direct YouTube WebView (Host Only)
         ytWebView = new WebView(this) {
             @Override
             protected void onWindowVisibilityChanged(int visibility) {
@@ -231,7 +231,7 @@ public class MainActivity extends Activity {
             integrator.setCameraId(0);
             integrator.setBeepEnabled(true);
             integrator.setBarcodeImageEnabled(false);
-            integrator.setOrientationLocked(true); // Strict Portrait Mode
+            integrator.setOrientationLocked(true);
             integrator.initiateScan();
         } catch (Exception e) {
             Toast.makeText(MainActivity.this, "Scanner error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
@@ -249,7 +249,6 @@ public class MainActivity extends Activity {
             }
         } catch (Exception ignored) {}
 
-        // Fallback: check active hotspot network interfaces
         try {
             Enumeration<NetworkInterface> en = NetworkInterface.getNetworkInterfaces();
             while (en.hasMoreElements()) {
@@ -322,7 +321,7 @@ public class MainActivity extends Activity {
             isCapturingAudio = true;
 
             captureThread = new Thread(() -> {
-                byte[] buffer = new byte[1400]; // UDP MTU friendly low-latency chunk
+                byte[] buffer = new byte[1400];
                 while (isCapturingAudio && audioRecord != null) {
                     int read = audioRecord.read(buffer, 0, buffer.length);
                     if (read > 0 && partyServer != null) {
@@ -534,8 +533,27 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == MEDIA_PROJECTION_CODE) {
             if (resultCode == RESULT_OK && data != null && projectionManager != null) {
-                MediaProjection proj = projectionManager.getMediaProjection(resultCode, data);
-                if (proj != null) startLiveAudioCapture(proj);
+                // Step 1: Pehle Foreground Service start karein (Android 14/15 requirement)
+                Intent svc = new Intent(this, MediaPlaybackService.class);
+                svc.setAction(MediaPlaybackService.ACTION_UPDATE);
+                svc.putExtra("title", "HK Music Live Host");
+                svc.putExtra("artist", "Broadcasting Live Speaker Audio...");
+                svc.putExtra("playing", true);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc);
+                else startService(svc);
+
+                // Step 2: 300ms baad MediaProjection start karein
+                new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                    try {
+                        MediaProjection proj = projectionManager.getMediaProjection(resultCode, data);
+                        if (proj != null) {
+                            startLiveAudioCapture(proj);
+                            Toast.makeText(this, "✅ Live Speaker Audio ON!", Toast.LENGTH_SHORT).show();
+                        }
+                    } catch (Exception e) {
+                        Toast.makeText(this, "❌ Audio Capture Failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                }, 300);
             } else {
                 Toast.makeText(this, "Live Audio Share permission denied", Toast.LENGTH_SHORT).show();
             }
