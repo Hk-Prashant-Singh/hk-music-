@@ -5,33 +5,68 @@ import android.content.res.AssetFileDescriptor;
 import android.net.Uri;
 import java.io.*;
 import java.net.*;
+import java.util.*;
 import java.util.concurrent.*;
-import org.json.JSONObject;
+import org.json.*;
 
 public class PartyServer {
     private final Context context;
     private ServerSocket serverSocket;
+    private DatagramSocket udpSocket;
     private volatile boolean running = false;
     private volatile boolean hostActive = false;
+    private volatile String myName = "HK User";
+    private volatile String myRole = "idle"; // "host", "join", "idle"
+
     private final ExecutorService pool = Executors.newCachedThreadPool();
-    private final ConcurrentHashMap<String, Long> activeClients = new ConcurrentHashMap<>();
+
+    private static class DeviceInfo {
+        String name;
+        String ip;
+        long lastSeen;
+        DeviceInfo(String name, String ip, long lastSeen) {
+            this.name = name;
+            this.ip = ip;
+            this.lastSeen = lastSeen;
+        }
+    }
+
+    // Connected clients (actively polling /state)
+    private final ConcurrentHashMap<String, DeviceInfo> activeClients = new ConcurrentHashMap<>();
+    // All devices on same network that have HK Music open (via UDP)
+    private final ConcurrentHashMap<String, DeviceInfo> openAppDevices = new ConcurrentHashMap<>();
+    // Active Hosts discovered on same network (via UDP)
+    private final ConcurrentHashMap<String, DeviceInfo> discoveredHosts = new ConcurrentHashMap<>();
 
     private volatile String currentContentUri = "";
     private volatile String currentMime = "audio/mpeg";
-    private volatile String stateJson = "{\"mode\":\"local\",\"playing\":false,\"pos\":0,\"trackId\":0,\"title\":\"HK Music\",\"artist\":\"Ready\",\"ytUrl\":\"\"}";
+    private volatile String stateJson = "{\"mode\":\"local\",\"playing\":false,\"pos\":0,\"trackId\":0,\"title\":\"HK Music\",\"artist\":\"Ready\",\"ytUrl\":\"\",\"ytTitle\":\"\"}";
 
     public PartyServer(Context context) {
         this.context = context.getApplicationContext();
     }
 
+    public void setMyName(String name) {
+        if (name != null && !name.trim().isEmpty()) {
+            this.myName = name.trim();
+        }
+    }
+
+    public void setMyRole(String role) {
+        if (role != null) this.myRole = role;
+    }
+
     public void setHostActive(boolean active) {
         this.hostActive = active;
+        this.myRole = active ? "host" : "idle";
         if (!active) activeClients.clear();
     }
 
     public void start(int port) {
         if (running) return;
         running = true;
+
+        // 1. HTTP Party Server (Port 8080)
         new Thread(() -> {
             try {
                 serverSocket = new ServerSocket(port, 50);
@@ -41,12 +76,16 @@ public class PartyServer {
                 }
             } catch (Exception ignored) {}
         }).start();
+
+        // 2. UDP Auto-Discovery Listener & Broadcaster (Port 8081)
+        startUdpDiscovery();
     }
 
     public void stop() {
         running = false;
         hostActive = false;
         try { if (serverSocket != null) serverSocket.close(); } catch (Exception ignored) {}
+        try { if (udpSocket != null) udpSocket.close(); } catch (Exception ignored) {}
     }
 
     public void updateState(String contentUri, String mime, String json) {
@@ -55,10 +94,166 @@ public class PartyServer {
         if (json != null) this.stateJson = json;
     }
 
+    public String getLocalIp() {
+        try {
+            Enumeration<NetworkInterface> en = NetworkInterface.getNetworkInterfaces();
+            while (en.hasMoreElements()) {
+                NetworkInterface intf = en.nextElement();
+                if (!intf.isUp() || intf.isLoopback()) continue;
+                Enumeration<InetAddress> addrs = intf.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    InetAddress addr = addrs.nextElement();
+                    if (addr instanceof Inet4Address) {
+                        String ip = addr.getHostAddress();
+                        if (ip != null && (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172."))) {
+                            return ip;
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return "192.168.43.1";
+    }
+
+    private void startUdpDiscovery() {
+        // Listener thread
+        new Thread(() -> {
+            try {
+                udpSocket = new DatagramSocket(null);
+                udpSocket.setReuseAddress(true);
+                udpSocket.setBroadcast(true);
+                udpSocket.bind(new InetSocketAddress(8081));
+                byte[] buf = new byte[1024];
+                while (running) {
+                    DatagramPacket packet = new DatagramPacket(buf, buf.length);
+                    udpSocket.receive(packet);
+                    String msg = new String(packet.getData(), 0, packet.getLength(), "UTF-8");
+                    String senderIp = packet.getAddress().getHostAddress();
+                    if (senderIp == null || senderIp.equals(getLocalIp()) || senderIp.equals("127.0.0.1")) continue;
+                    try {
+                        JSONObject obj = new JSONObject(msg);
+                        if (!"HK_MUSIC_DISCOVERY".equals(obj.optString("app"))) continue;
+                        String role = obj.optString("role", "idle");
+                        String name = obj.optString("name", "HK User");
+                        long now = System.currentTimeMillis();
+                        if ("host".equals(role)) {
+                            discoveredHosts.put(senderIp, new DeviceInfo(name, senderIp, now));
+                        } else {
+                            openAppDevices.put(senderIp, new DeviceInfo(name, senderIp, now));
+                        }
+                    } catch (Exception ignored) {}
+                }
+            } catch (Exception ignored) {}
+        }).start();
+
+        // Broadcaster thread (every 2 seconds)
+        new Thread(() -> {
+            while (running) {
+                try {
+                    if (udpSocket != null && !udpSocket.isClosed()) {
+                        JSONObject obj = new JSONObject();
+                        obj.put("app", "HK_MUSIC_DISCOVERY");
+                        obj.put("role", hostActive ? "host" : myRole);
+                        obj.put("name", myName);
+                        obj.put("ip", getLocalIp());
+                        byte[] data = obj.toString().getBytes("UTF-8");
+
+                        // Send to 255.255.255.255
+                        try {
+                            udpSocket.send(new DatagramPacket(data, data.length, InetAddress.getByName("255.255.255.255"), 8081));
+                        } catch (Exception ignored) {}
+
+                        // Also send to each active interface subnet broadcast (critical for Android Hotspots)
+                        Enumeration<NetworkInterface> en = NetworkInterface.getNetworkInterfaces();
+                        while (en.hasMoreElements()) {
+                            NetworkInterface intf = en.nextElement();
+                            if (!intf.isUp() || intf.isLoopback()) continue;
+                            for (InterfaceAddress ia : intf.getInterfaceAddresses()) {
+                                InetAddress bcast = ia.getBroadcast();
+                                if (bcast != null) {
+                                    try {
+                                        udpSocket.send(new DatagramPacket(data, data.length, bcast, 8081));
+                                    } catch (Exception ignored) {}
+                                }
+                            }
+                        }
+                    }
+                    Thread.sleep(2000);
+                } catch (Exception ignored) {}
+            }
+        }).start();
+    }
+
     public int getActiveClientCount() {
         long now = System.currentTimeMillis();
-        activeClients.entrySet().removeIf(e -> (now - e.getValue()) > 10000);
+        activeClients.entrySet().removeIf(e -> (now - e.getValue().lastSeen) > 8000);
         return activeClients.size();
+    }
+
+    public String getDiscoveredHostsJson() {
+        long now = System.currentTimeMillis();
+        discoveredHosts.entrySet().removeIf(e -> (now - e.getValue().lastSeen) > 7000);
+        JSONArray arr = new JSONArray();
+        for (DeviceInfo d : discoveredHosts.values()) {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("name", d.name);
+                o.put("ip", d.ip);
+                arr.put(o);
+            } catch (Exception ignored) {}
+        }
+        return arr.toString();
+    }
+
+    public String getAdminDeviceListJson() {
+        long now = System.currentTimeMillis();
+        activeClients.entrySet().removeIf(e -> (now - e.getValue().lastSeen) > 8000);
+        openAppDevices.entrySet().removeIf(e -> (now - e.getValue().lastSeen) > 8000);
+
+        JSONArray arr = new JSONArray();
+        Set<String> seenIps = new HashSet<>();
+
+        // 1. Connected devices first
+        for (DeviceInfo d : activeClients.values()) {
+            seenIps.add(d.ip);
+            try {
+                JSONObject o = new JSONObject();
+                o.put("name", d.name);
+                o.put("ip", d.ip);
+                o.put("connected", true);
+                arr.put(o);
+            } catch (Exception ignored) {}
+        }
+
+        // 2. Open app (not yet connected) devices
+        for (DeviceInfo d : openAppDevices.values()) {
+            if (seenIps.contains(d.ip)) continue;
+            try {
+                JSONObject o = new JSONObject();
+                o.put("name", d.name);
+                o.put("ip", d.ip);
+                o.put("connected", false);
+                arr.put(o);
+            } catch (Exception ignored) {}
+        }
+        return arr.toString();
+    }
+
+    private String extractQueryParam(String path, String key) {
+        int q = path.indexOf('?');
+        if (q == -1) return null;
+        String[] pairs = path.substring(q + 1).split("&");
+        for (String p : pairs) {
+            int eq = p.indexOf('=');
+            if (eq > 0 && p.substring(0, eq).equals(key)) {
+                try {
+                    return URLDecoder.decode(p.substring(eq + 1), "UTF-8");
+                } catch (Exception e) {
+                    return p.substring(eq + 1);
+                }
+            }
+        }
+        return null;
     }
 
     private void handleClient(Socket socket) {
@@ -79,21 +274,24 @@ public class PartyServer {
             String[] parts = requestLine.split(" ");
             String path = parts.length > 1 ? parts[1] : "/";
             String clientIp = socket.getInetAddress().getHostAddress();
-            if (hostActive && clientIp != null && !clientIp.equals("127.0.0.1")) {
-                activeClients.put(clientIp, System.currentTimeMillis());
-            }
 
             if (path.startsWith("/state")) {
+                String cName = extractQueryParam(path, "name");
+                if (hostActive && clientIp != null && !clientIp.equals("127.0.0.1")) {
+                    String finalName = (cName != null && !cName.trim().isEmpty()) ? cName.trim() : "Friend (" + clientIp + ")";
+                    activeClients.put(clientIp, new DeviceInfo(finalName, clientIp, System.currentTimeMillis()));
+                }
                 JSONObject obj = new JSONObject(stateJson);
                 obj.put("app", "HK_MUSIC_HOST");
                 obj.put("hostActive", hostActive);
+                obj.put("hostName", myName);
                 obj.put("serverTime", System.currentTimeMillis());
                 obj.put("clients", getActiveClientCount());
                 sendJson(out, obj.toString());
             } else if (path.startsWith("/audio")) {
                 streamAudio(out, rangeHeader);
             } else {
-                sendJson(out, "{\"app\":\"HK_MUSIC_HOST\",\"hostActive\":" + hostActive + "}");
+                sendJson(out, "{\"app\":\"HK_MUSIC_HOST\",\"hostActive\":" + hostActive + ",\"hostName\":\"" + myName.replace("\"", "") + "\"}");
             }
             socket.close();
         } catch (Exception ignored) {
