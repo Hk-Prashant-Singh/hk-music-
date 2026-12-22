@@ -1,2 +1,2 @@
-rootProject.name = "HK Music"
+rootProject.name = "hk Music"
 include ':app'
