@@ -6,12 +6,11 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
+import android.media.audiofx.BassBoost;
+import android.media.audiofx.Equalizer;
+import android.media.audiofx.LoudnessEnhancer;
 import android.net.Uri;
-import android.os.Build;
-import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.os.PowerManager;
+import android.os.*;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.TypedValue;
@@ -21,6 +20,7 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 import com.google.zxing.integration.android.IntentIntegrator;
 import com.google.zxing.integration.android.IntentResult;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.util.*;
 import org.json.*;
@@ -33,8 +33,41 @@ public class MainActivity extends Activity {
     private PowerManager.WakeLock wakeLock;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
+    // Native Android System EQ (Works on YouTube + Offline MP3)
+    private Equalizer nativeEq;
+    private BassBoost nativeBass;
+    private LoudnessEnhancer nativeLoudness;
+
     private static final int PERM_REQ_CODE = 2001;
     private static final int CAMERA_PERM_CODE = 2002;
+
+    private final Runnable ytSyncPoller = new Runnable() {
+        @Override
+        public void run() {
+            if (ytWebView != null && ytLoaded) {
+                String js = "(function(){" +
+                        "var v=document.querySelector('video');" +
+                        "var ad=document.querySelector('.ad-showing,.ad-interrupting');" +
+                        "if(ad && v){v.muted=true; if(isFinite(v.duration)&&v.duration>0) v.currentTime=v.duration;}" +
+                        "var sk=document.querySelector('.ytp-ad-skip-button,.ytp-skip-ad-button,.ytp-ad-skip-button-modern');" +
+                        "if(sk) sk.click();" +
+                        "if(v && !ad){ if(v.muted && v.volume>0) v.muted=false; return v.currentTime + '|' + (v.paused ? '0' : '1'); }" +
+                        "return '';" +
+                        "})();";
+                ytWebView.evaluateJavascript(js, val -> {
+                    if (val != null && val.contains("|")) {
+                        String clean = val.replaceAll("^\"|\"$", "");
+                        String[] p = clean.split("\\|");
+                        if (p.length == 2) {
+                            String cb = "if(window.onYtPlaybackTick){window.onYtPlaybackTick(" + p[0] + "," + ("1".equals(p[1]) ? "true" : "false") + ");}";
+                            webView.evaluateJavascript(cb, null);
+                        }
+                    }
+                });
+            }
+            mainHandler.postDelayed(this, 500);
+        }
+    };
 
     private final BroadcastReceiver ytReceiver = new BroadcastReceiver() {
         @Override
@@ -69,11 +102,27 @@ public class MainActivity extends Activity {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, val, getResources().getDisplayMetrics());
     }
 
+    private void initNativeAudioEffects() {
+        try {
+            nativeEq = new Equalizer(0, 0);
+            nativeEq.setEnabled(true);
+        } catch (Exception ignored) {}
+        try {
+            nativeBass = new BassBoost(0, 0);
+            nativeBass.setEnabled(true);
+        } catch (Exception ignored) {}
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                nativeLoudness = new LoudnessEnhancer(0);
+                nativeLoudness.setEnabled(true);
+            }
+        } catch (Exception ignored) {}
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Keep CPU awake for Lock-Screen YouTube & Local Background Playback
         try {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (pm != null) {
@@ -82,12 +131,13 @@ public class MainActivity extends Activity {
             }
         } catch (Exception ignored) {}
 
+        initNativeAudioEffects();
         partyServer = new PartyServer(this);
         partyServer.start(8080);
 
         FrameLayout root = new FrameLayout(this);
 
-        // Main HK Music WebView (Background-safe)
+        // Main WebView
         webView = new WebView(this) {
             @Override
             protected void onWindowVisibilityChanged(int visibility) {
@@ -113,7 +163,7 @@ public class MainActivity extends Activity {
         });
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
 
-        // Direct YouTube WebView (Lock-Screen Background Play Enabled)
+        // Direct YouTube WebView (Lock-Screen Play + Ad-Block)
         ytWebView = new WebView(this) {
             @Override
             protected void onWindowVisibilityChanged(int visibility) {
@@ -137,17 +187,24 @@ public class MainActivity extends Activity {
 
         ytWebView.setWebViewClient(new WebViewClient() {
             @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                String u = request.getUrl().toString().toLowerCase();
+                if (u.contains("doubleclick.net") || u.contains("googlesyndication.com")
+                        || u.contains("googleadservices.com") || u.contains("/pagead/") || u.contains("adservice.google")) {
+                    return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
                 super.doUpdateVisitedHistory(view, url, isReload);
                 if (url != null && (url.contains("watch?v=") || url.contains("shorts/"))) {
                     dispatchYtInfo(url, view.getTitle());
-                    // Re-fetch title after SPA renders video title
-                    mainHandler.postDelayed(() -> {
-                        ytWebView.evaluateJavascript("document.title", val -> {
-                            String clean = val != null ? val.replaceAll("^\"|\"$", "") : "";
-                            dispatchYtInfo(url, clean);
-                        });
-                    }, 1500);
+                    mainHandler.postDelayed(() -> ytWebView.evaluateJavascript("document.title", val -> {
+                        String clean = val != null ? val.replaceAll("^\"|\"$", "") : "";
+                        dispatchYtInfo(url, clean);
+                    }), 1500);
                 }
             }
         });
@@ -158,6 +215,7 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         webView.loadUrl("file:///android_asset/index.html");
+        mainHandler.postDelayed(ytSyncPoller, 1000);
 
         IntentFilter ytFilter = new IntentFilter(YouTubeListenerService.ACTION_YT_UPDATE);
         IntentFilter cmdFilter = new IntentFilter(MediaPlaybackService.ACTION_BROADCAST_CMD);
@@ -184,7 +242,7 @@ public class MainActivity extends Activity {
             integrator.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);
             integrator.setPrompt("Scan HK Music Host QR Code");
             integrator.setBeepEnabled(true);
-            integrator.setOrientationLocked(false);
+            integrator.setOrientationLocked(true); // Straight Portrait Mode
             integrator.initiateScan();
         } catch (Exception e) {
             Toast.makeText(MainActivity.this, "Scanner error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
@@ -192,6 +250,30 @@ public class MainActivity extends Activity {
     }
 
     public class AndroidBridge {
+        @JavascriptInterface
+        public void applyNativeEq(int bassDb, int midDb, int trebleDb, int boostPct) {
+            try {
+                if (nativeEq != null) {
+                    short bands = nativeEq.getNumberOfBands();
+                    short[] range = nativeEq.getBandLevelRange();
+                    short minL = range[0], maxL = range[1];
+                    for (short i = 0; i < bands; i++) {
+                        int targetDb = (i == 0) ? bassDb : (i == bands - 1 ? trebleDb : midDb);
+                        short level = (short) Math.max(minL, Math.min(maxL, targetDb * 100));
+                        nativeEq.setBandLevel(i, level);
+                    }
+                }
+                if (nativeBass != null) {
+                    short strength = (short) Math.max(0, Math.min(1000, (bassDb + 12) * 35));
+                    nativeBass.setStrength(strength);
+                }
+                if (nativeLoudness != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                    int gainMb = Math.max(0, (boostPct - 100) * 10);
+                    nativeLoudness.setTargetGain(gainMb);
+                }
+            } catch (Exception ignored) {}
+        }
+
         @JavascriptInterface
         public void setYouTubeVisible(boolean visible, String url) {
             runOnUiThread(() -> {
@@ -224,29 +306,30 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void setMyName(String name) {
-            if (partyServer != null) partyServer.setMyName(name);
+        public void seekYouTube(double sec) {
+            runOnUiThread(() -> {
+                String js = "(function(){var v=document.querySelector('video');if(v && Math.abs(v.currentTime - " + sec + ") > 1.2){v.currentTime=" + sec + ";}})();";
+                ytWebView.evaluateJavascript(js, null);
+            });
         }
 
         @JavascriptInterface
-        public void setPartyRole(String role) {
-            if (partyServer != null) partyServer.setMyRole(role);
-        }
+        public void setMyName(String name) { if (partyServer != null) partyServer.setMyName(name); }
 
         @JavascriptInterface
-        public void setHostActive(boolean active) {
-            if (partyServer != null) partyServer.setHostActive(active);
-        }
+        public void setPartyRole(String role) { if (partyServer != null) partyServer.setMyRole(role); }
 
         @JavascriptInterface
-        public String getDiscoveredHosts() {
-            return partyServer != null ? partyServer.getDiscoveredHostsJson() : "[]";
-        }
+        public void setHostActive(boolean active) { if (partyServer != null) partyServer.setHostActive(active); }
 
         @JavascriptInterface
-        public String getAdminDeviceList() {
-            return partyServer != null ? partyServer.getAdminDeviceListJson() : "[]";
-        }
+        public void kickClient(String ip) { if (partyServer != null) partyServer.kickClient(ip); }
+
+        @JavascriptInterface
+        public String getDiscoveredHosts() { return partyServer != null ? partyServer.getDiscoveredHostsJson() : "[]"; }
+
+        @JavascriptInterface
+        public String getAdminDeviceList() { return partyServer != null ? partyServer.getAdminDeviceListJson() : "[]"; }
 
         @JavascriptInterface
         public void scanHostQr() {
@@ -276,24 +359,16 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String getHostIp() {
-            return partyServer != null ? partyServer.getLocalIp() : "192.168.43.1";
-        }
+        public String getHostIp() { return partyServer != null ? partyServer.getLocalIp() : "192.168.43.1"; }
 
         @JavascriptInterface
-        public int getConnectedCount() {
-            return partyServer != null ? partyServer.getActiveClientCount() : 0;
-        }
+        public int getConnectedCount() { return partyServer != null ? partyServer.getActiveClientCount() : 0; }
 
         @JavascriptInterface
-        public void openNotificationAccess() {
-            startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
-        }
+        public void openNotificationAccess() { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
 
         @JavascriptInterface
-        public void rescanAudio() {
-            runOnUiThread(() -> checkPermissionsAndScan());
-        }
+        public void rescanAudio() { runOnUiThread(() -> checkPermissionsAndScan()); }
     }
 
     @Override
@@ -321,27 +396,17 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == PERM_REQ_CODE) {
-            scanAllAudio();
-        } else if (requestCode == CAMERA_PERM_CODE) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                launchQrScanner();
-            } else {
-                Toast.makeText(this, "QR Scan ke liye Camera permission zaroori hai", Toast.LENGTH_SHORT).show();
-            }
+        if (requestCode == PERM_REQ_CODE) scanAllAudio();
+        else if (requestCode == CAMERA_PERM_CODE) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) launchQrScanner();
+            else Toast.makeText(this, "QR Scan ke liye Camera permission zaroori hai", Toast.LENGTH_SHORT).show();
         }
     }
 
     private void scanAllAudio() {
         JSONArray arr = new JSONArray();
         Uri uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
-        String[] proj = {
-                MediaStore.Audio.Media._ID,
-                MediaStore.Audio.Media.TITLE,
-                MediaStore.Audio.Media.ARTIST,
-                MediaStore.Audio.Media.DATA,
-                MediaStore.Audio.Media.MIME_TYPE
-        };
+        String[] proj = { MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.MIME_TYPE };
         Cursor cursor = getContentResolver().query(uri, proj, MediaStore.Audio.Media.IS_MUSIC + "!= 0", null, MediaStore.Audio.Media.TITLE + " ASC");
         if (cursor != null) {
             while (cursor.moveToNext()) {
@@ -375,7 +440,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        mainHandler.removeCallbacks(ytSyncPoller);
         if (partyServer != null) partyServer.stop();
+        try { if (nativeEq != null) nativeEq.release(); } catch (Exception ignored) {}
+        try { if (nativeBass != null) nativeBass.release(); } catch (Exception ignored) {}
+        try { if (nativeLoudness != null) nativeLoudness.release(); } catch (Exception ignored) {}
         try { if (wakeLock != null && wakeLock.isHeld()) wakeLock.release(); } catch (Exception ignored) {}
         try { unregisterReceiver(ytReceiver); } catch (Exception ignored) {}
         try { unregisterReceiver(mediaCmdReceiver); } catch (Exception ignored) {}
