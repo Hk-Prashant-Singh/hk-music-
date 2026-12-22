@@ -11,21 +11,21 @@ public class YouTubeListenerService extends NotificationListenerService {
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
-        String pkg = sbn.getPackageName();
-        if (pkg == null) return;
+        Notification notif = sbn.getNotification();
+        if (notif == null || notif.extras == null) return;
 
-        if (pkg.contains("youtube") || pkg.contains("spotify") || pkg.contains("music")) {
-            Notification notif = sbn.getNotification();
-            if (notif == null || notif.extras == null) return;
+        Bundle extras = notif.extras;
+        String pkg = sbn.getPackageName() != null ? sbn.getPackageName().toLowerCase() : "";
+        boolean isMedia = extras.containsKey(Notification.EXTRA_MEDIA_SESSION)
+                || pkg.contains("youtube") || pkg.contains("vanced") || pkg.contains("spotify") || pkg.contains("music");
 
-            Bundle extras = notif.extras;
+        if (isMedia && !pkg.equals("com.hk.music")) {
             CharSequence title = extras.getCharSequence(Notification.EXTRA_TITLE);
             CharSequence text = extras.getCharSequence(Notification.EXTRA_TEXT);
-
             if (title != null) {
                 Intent i = new Intent(ACTION_YT_UPDATE);
                 i.putExtra("title", title.toString());
-                i.putExtra("artist", text != null ? text.toString() : "YouTube Live");
+                i.putExtra("artist", text != null ? text.toString() : "External Player");
                 sendBroadcast(i);
             }
         }
