@@ -18,6 +18,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.File;
+import java.util.ArrayList;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -35,6 +36,20 @@ public class MainActivity extends Activity {
             String safeArtist = (artist != null ? artist : "YouTube").replace("'", "\\'");
             String js = "if(window.onExternalTrack){window.onExternalTrack('" + safeTitle + "','" + safeArtist + "');}";
             runOnUiThread(() -> webView.evaluateJavascript(js, null));
+        }
+    };
+
+    private final BroadcastReceiver mediaCmdReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            String cmd = intent.getStringExtra("cmd");
+            if (cmd == null) return;
+            String js = "";
+            if (MediaPlaybackService.ACTION_PREV.equals(cmd)) js = "if(window.hkPrev)window.hkPrev();";
+            else if (MediaPlaybackService.ACTION_TOGGLE.equals(cmd)) js = "if(window.hkToggle)window.hkToggle();";
+            else if (MediaPlaybackService.ACTION_NEXT.equals(cmd)) js = "if(window.hkNext)window.hkNext();";
+            final String finalJs = js;
+            runOnUiThread(() -> webView.evaluateJavascript(finalJs, null));
         }
     };
 
@@ -58,20 +73,38 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                checkPermissionAndScan();
+                checkPermissionsAndScan();
             }
         });
 
         webView.loadUrl("file:///android_asset/index.html");
 
+        IntentFilter ytFilter = new IntentFilter(YouTubeListenerService.ACTION_YT_UPDATE);
+        IntentFilter cmdFilter = new IntentFilter(MediaPlaybackService.ACTION_BROADCAST_CMD);
         if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(ytReceiver, new IntentFilter(YouTubeListenerService.ACTION_YT_UPDATE), Context.RECEIVER_NOT_EXPORTED);
+            registerReceiver(ytReceiver, ytFilter, Context.RECEIVER_NOT_EXPORTED);
+            registerReceiver(mediaCmdReceiver, cmdFilter, Context.RECEIVER_NOT_EXPORTED);
         } else {
-            registerReceiver(ytReceiver, new IntentFilter(YouTubeListenerService.ACTION_YT_UPDATE));
+            registerReceiver(ytReceiver, ytFilter);
+            registerReceiver(mediaCmdReceiver, cmdFilter);
         }
     }
 
     public class AndroidBridge {
+        @JavascriptInterface
+        public void updateNotification(String title, String artist, boolean playing) {
+            Intent i = new Intent(MainActivity.this, MediaPlaybackService.class);
+            i.setAction(MediaPlaybackService.ACTION_UPDATE);
+            i.putExtra("title", title);
+            i.putExtra("artist", artist);
+            i.putExtra("playing", playing);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(i);
+            } else {
+                startService(i);
+            }
+        }
+
         @JavascriptInterface
         public void openNotificationAccess() {
             startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
@@ -79,17 +112,25 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void rescanAudio() {
-            runOnUiThread(() -> checkPermissionAndScan());
+            runOnUiThread(() -> checkPermissionsAndScan());
         }
     }
 
-    private void checkPermissionAndScan() {
-        String perm = (Build.VERSION.SDK_INT >= 33)
+    private void checkPermissionsAndScan() {
+        ArrayList<String> needed = new ArrayList<>();
+        String audioPerm = (Build.VERSION.SDK_INT >= 33)
                 ? Manifest.permission.READ_MEDIA_AUDIO
                 : Manifest.permission.READ_EXTERNAL_STORAGE;
 
-        if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{perm}, PERM_REQ_CODE);
+        if (checkSelfPermission(audioPerm) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(audioPerm);
+        }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+
+        if (!needed.isEmpty()) {
+            requestPermissions(needed.toArray(new String[0]), PERM_REQ_CODE);
         } else {
             scanAllAudio();
         }
@@ -98,7 +139,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == PERM_REQ_CODE && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+        if (requestCode == PERM_REQ_CODE) {
             scanAllAudio();
         }
     }
@@ -140,6 +181,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         try { unregisterReceiver(ytReceiver); } catch (Exception ignored) {}
+        try { unregisterReceiver(mediaCmdReceiver); } catch (Exception ignored) {}
     }
 
     @Override
