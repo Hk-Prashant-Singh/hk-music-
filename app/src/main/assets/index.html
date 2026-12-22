@@ -25,15 +25,15 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-tap-highlight-color: transparent; }
     html, body { width: 100%; height: 100%; background: var(--bg); color: var(--text-main); overflow: hidden; }
     .app-root { width: 100vw; height: 100vh; background: var(--bg); display: flex; flex-direction: column; overflow: hidden; position: relative; }
-    .topbar { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 10px; background: var(--bg); z-index: 10; }
+    .topbar { height: 68px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 14px 20px 10px; background: var(--bg); z-index: 10; }
     .topbar-tabs { display: flex; gap: 6px; background: var(--track-bg); padding: 4px; border-radius: 99px; }
     .tab-pill { border: none; background: transparent; color: var(--text-muted); font-size: 11px; font-weight: 600; padding: 6px 12px; border-radius: 99px; cursor: pointer; }
     .tab-pill.active { background: var(--surface); color: var(--accent-cyan); }
     .icon-btn { width: 38px; height: 38px; border-radius: 50%; border: none; background: var(--surface); color: var(--text-main); font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: -3px -3px 8px var(--shadow-light), 4px 4px 10px var(--shadow-dark); }
-    .pages-track { display: flex; width: 300vw; flex: 1; transition: transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1); }
-    .page { width: 100vw; height: 100%; padding: 12px 22px 28px; display: flex; flex-direction: column; overflow: hidden; }
+    .pages-track { display: flex; width: 300vw; height: calc(100vh - 68px); transition: transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1); }
+    .page { width: 100vw; height: calc(100vh - 68px); flex-shrink: 0; padding: 10px 22px 24px; display: flex; flex-direction: column; overflow: hidden; }
     .player-page { justify-content: space-between; }
-    .header { text-align: center; margin-top: 6px; }
+    .header { text-align: center; margin-top: 4px; }
     .playlist-tag { font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--accent-cyan); margin-bottom: 6px; font-weight: 600; }
     .song-title { font-size: 20px; font-weight: 700; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .artist-name { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
@@ -78,7 +78,7 @@
   </style>
 </head>
 <body>
-  <audio id="audioPlayer" crossorigin="anonymous"></audio>
+  <audio id="audioPlayer"></audio>
   <div class="app-root" id="appRoot">
     <div class="topbar">
       <button class="icon-btn" id="themeToggle">☀️</button>
@@ -176,7 +176,7 @@
       if (!currentQueue.length) return;
       isPlaying = !isPlaying;
       document.getElementById('playBtn').textContent = isPlaying ? '❚❚' : '▶';
-      if (isPlaying) { initAudioContext(); audio.play(); } else audio.pause();
+      if (isPlaying) { initAudioContext(); audio.play().catch(()=>{}); } else audio.pause();
       notifyNative();
     };
 
@@ -205,19 +205,23 @@
     };
 
     function initAudioContext() {
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        bassFilter = audioCtx.createBiquadFilter(); bassFilter.type = 'lowshelf'; bassFilter.frequency.value = 100;
-        midFilter = audioCtx.createBiquadFilter(); midFilter.type = 'peaking'; midFilter.frequency.value = 1000;
-        trebleFilter = audioCtx.createBiquadFilter(); trebleFilter.type = 'highshelf'; trebleFilter.frequency.value = 8000;
-        preampGain = audioCtx.createGain(); preampGain.gain.value = 1.0;
-        limiter = audioCtx.createDynamicsCompressor(); limiter.threshold.value = -2; limiter.knee.value = 12; limiter.ratio.value = 12;
-        analyser = audioCtx.createAnalyser(); analyser.fftSize = 64; dataArray = new Uint8Array(analyser.frequencyBinCount);
-        bassFilter.connect(midFilter); midFilter.connect(trebleFilter); trebleFilter.connect(preampGain);
-        preampGain.connect(limiter); limiter.connect(analyser); analyser.connect(audioCtx.destination);
-        mediaSrc = audioCtx.createMediaElementSource(audio); mediaSrc.connect(bassFilter);
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          bassFilter = audioCtx.createBiquadFilter(); bassFilter.type = 'lowshelf'; bassFilter.frequency.value = 100;
+          midFilter = audioCtx.createBiquadFilter(); midFilter.type = 'peaking'; midFilter.frequency.value = 1000;
+          trebleFilter = audioCtx.createBiquadFilter(); trebleFilter.type = 'highshelf'; trebleFilter.frequency.value = 8000;
+          preampGain = audioCtx.createGain(); preampGain.gain.value = 1.0;
+          limiter = audioCtx.createDynamicsCompressor(); limiter.threshold.value = -2; limiter.knee.value = 12; limiter.ratio.value = 12;
+          analyser = audioCtx.createAnalyser(); analyser.fftSize = 64; dataArray = new Uint8Array(analyser.frequencyBinCount);
+          bassFilter.connect(midFilter); midFilter.connect(trebleFilter); trebleFilter.connect(preampGain);
+          preampGain.connect(limiter); limiter.connect(analyser); analyser.connect(audioCtx.destination);
+          mediaSrc = audioCtx.createMediaElementSource(audio); mediaSrc.connect(bassFilter);
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (e) {
+        console.log("EQ bypassed:", e);
       }
-      if (audioCtx.state === 'suspended') audioCtx.resume();
     }
 
     function drawAnalyzer() {
@@ -225,7 +229,7 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const barCount = 8, barW = 5, gap = 8;
       const startX = (canvas.width - (barCount * barW + (barCount - 1) * gap)) / 2;
-      if (analyser && isPlaying) analyser.getByteFrequencyData(dataArray);
+      if (analyser && isPlaying && dataArray) analyser.getByteFrequencyData(dataArray);
       for (let i = 0; i < barCount; i++) {
         let h = 14;
         if (analyser && isPlaying && dataArray) h = Math.max(12, (dataArray[i * 2] / 255) * 66);
@@ -290,7 +294,7 @@
       document.getElementById('npTitle').textContent = t.title;
       document.getElementById('npArtist').textContent = `${t.folder} • ${t.artist}`;
       audio.src = t.url; audio.load();
-      if (autoPlay) { isPlaying = true; document.getElementById('playBtn').textContent = '❚❚'; initAudioContext(); audio.play(); }
+      if (autoPlay) { isPlaying = true; document.getElementById('playBtn').textContent = '❚❚'; initAudioContext(); audio.play().catch(()=>{}); }
       notifyNative();
     }
 
@@ -332,8 +336,10 @@
 
     function applyEQ() {
       initAudioContext();
-      bassFilter.gain.value = Number(bassSlider.value); midFilter.gain.value = Number(midSlider.value);
-      trebleFilter.gain.value = Number(trebleSlider.value); preampGain.gain.value = Number(boostSlider.value) / 100;
+      if (bassFilter) {
+        bassFilter.gain.value = Number(bassSlider.value); midFilter.gain.value = Number(midSlider.value);
+        trebleFilter.gain.value = Number(trebleSlider.value); preampGain.gain.value = Number(boostSlider.value) / 100;
+      }
       document.getElementById('bassVal').textContent = `${bassSlider.value} dB`;
       document.getElementById('midVal').textContent = `${midSlider.value} dB`;
       document.getElementById('trebleVal').textContent = `${trebleSlider.value} dB`;
