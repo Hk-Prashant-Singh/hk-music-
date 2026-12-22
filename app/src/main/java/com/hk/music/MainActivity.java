@@ -533,16 +533,15 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == MEDIA_PROJECTION_CODE) {
             if (resultCode == RESULT_OK && data != null && projectionManager != null) {
-                // Step 1: Pehle Foreground Service start karein (Android 14/15 requirement)
                 Intent svc = new Intent(this, MediaPlaybackService.class);
                 svc.setAction(MediaPlaybackService.ACTION_UPDATE);
                 svc.putExtra("title", "HK Music Live Host");
                 svc.putExtra("artist", "Broadcasting Live Speaker Audio...");
                 svc.putExtra("playing", true);
+                svc.putExtra("projection", true);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc);
                 else startService(svc);
 
-                // Step 2: 300ms baad MediaProjection start karein
                 new Handler(Looper.getMainLooper()).postDelayed(() -> {
                     try {
                         MediaProjection proj = projectionManager.getMediaProjection(resultCode, data);
