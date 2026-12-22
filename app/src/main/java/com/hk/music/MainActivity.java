@@ -2,10 +2,7 @@ package com.hk.music;
 
 import android.Manifest;
 import android.app.Activity;
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
+import android.content.*;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
@@ -13,17 +10,15 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.provider.Settings;
-import android.webkit.JavascriptInterface;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
+import android.webkit.*;
 import java.io.File;
-import java.util.ArrayList;
-import org.json.JSONArray;
-import org.json.JSONObject;
+import java.net.*;
+import java.util.*;
+import org.json.*;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private PartyServer partyServer;
     private static final int PERM_REQ_CODE = 2001;
 
     private final BroadcastReceiver ytReceiver = new BroadcastReceiver() {
@@ -32,9 +27,7 @@ public class MainActivity extends Activity {
             String title = intent.getStringExtra("title");
             String artist = intent.getStringExtra("artist");
             if (title == null) return;
-            String safeTitle = title.replace("'", "\\'");
-            String safeArtist = (artist != null ? artist : "YouTube").replace("'", "\\'");
-            String js = "if(window.onExternalTrack){window.onExternalTrack('" + safeTitle + "','" + safeArtist + "');}";
+            String js = "if(window.onExternalTrack){window.onExternalTrack('" + esc(title) + "','" + esc(artist) + "');}";
             runOnUiThread(() -> webView.evaluateJavascript(js, null));
         }
     };
@@ -53,9 +46,16 @@ public class MainActivity extends Activity {
         }
     };
 
+    private String esc(String s) {
+        return s == null ? "" : s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        partyServer = new PartyServer();
+        partyServer.start(8080);
+
         webView = new WebView(this);
         setContentView(webView);
 
@@ -66,7 +66,9 @@ public class MainActivity extends Activity {
         ws.setAllowFileAccessFromFileURLs(true);
         ws.setAllowUniversalAccessFromFileURLs(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
+        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
+        webView.setWebChromeClient(new WebChromeClient());
         webView.addJavascriptInterface(new AndroidBridge(), "HKBridge");
 
         webView.setWebViewClient(new WebViewClient() {
@@ -98,11 +100,40 @@ public class MainActivity extends Activity {
             i.putExtra("title", title);
             i.putExtra("artist", artist);
             i.putExtra("playing", playing);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(i);
-            } else {
-                startService(i);
-            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i);
+            else startService(i);
+        }
+
+        @JavascriptInterface
+        public void syncHostState(String filePath, String stateJson) {
+            if (partyServer != null) partyServer.updateState(filePath, stateJson);
+        }
+
+        @JavascriptInterface
+        public String getHostIp() {
+            try {
+                Enumeration<NetworkInterface> en = NetworkInterface.getNetworkInterfaces();
+                while (en.hasMoreElements()) {
+                    NetworkInterface intf = en.nextElement();
+                    if (!intf.isUp() || intf.isLoopback()) continue;
+                    Enumeration<InetAddress> addrs = intf.getInetAddresses();
+                    while (addrs.hasMoreElements()) {
+                        InetAddress addr = addrs.nextElement();
+                        if (addr instanceof Inet4Address) {
+                            String ip = addr.getHostAddress();
+                            if (ip != null && (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172."))) {
+                                return ip;
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+            return "192.168.43.1";
+        }
+
+        @JavascriptInterface
+        public int getConnectedCount() {
+            return partyServer != null ? partyServer.getActiveClientCount() : 0;
         }
 
         @JavascriptInterface
@@ -118,40 +149,25 @@ public class MainActivity extends Activity {
 
     private void checkPermissionsAndScan() {
         ArrayList<String> needed = new ArrayList<>();
-        String audioPerm = (Build.VERSION.SDK_INT >= 33)
-                ? Manifest.permission.READ_MEDIA_AUDIO
-                : Manifest.permission.READ_EXTERNAL_STORAGE;
-
-        if (checkSelfPermission(audioPerm) != PackageManager.PERMISSION_GRANTED) {
-            needed.add(audioPerm);
-        }
+        String audioPerm = (Build.VERSION.SDK_INT >= 33) ? Manifest.permission.READ_MEDIA_AUDIO : Manifest.permission.READ_EXTERNAL_STORAGE;
+        if (checkSelfPermission(audioPerm) != PackageManager.PERMISSION_GRANTED) needed.add(audioPerm);
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             needed.add(Manifest.permission.POST_NOTIFICATIONS);
         }
-
-        if (!needed.isEmpty()) {
-            requestPermissions(needed.toArray(new String[0]), PERM_REQ_CODE);
-        } else {
-            scanAllAudio();
-        }
+        if (!needed.isEmpty()) requestPermissions(needed.toArray(new String[0]), PERM_REQ_CODE);
+        else scanAllAudio();
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == PERM_REQ_CODE) {
-            scanAllAudio();
-        }
+        if (requestCode == PERM_REQ_CODE) scanAllAudio();
     }
 
     private void scanAllAudio() {
         JSONArray arr = new JSONArray();
         Uri uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
-        String[] proj = {
-                MediaStore.Audio.Media.TITLE,
-                MediaStore.Audio.Media.ARTIST,
-                MediaStore.Audio.Media.DATA
-        };
+        String[] proj = { MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DATA };
         Cursor cursor = getContentResolver().query(uri, proj, MediaStore.Audio.Media.IS_MUSIC + "!= 0", null, MediaStore.Audio.Media.TITLE + " ASC");
         if (cursor != null) {
             while (cursor.moveToNext()) {
@@ -166,7 +182,7 @@ public class MainActivity extends Activity {
                         obj.put("title", title != null ? title : f.getName());
                         obj.put("artist", (artist != null && !artist.equals("<unknown>")) ? artist : "Local Audio");
                         obj.put("folder", folder);
-                        obj.put("url", "file://" + path);
+                        obj.put("path", path);
                         arr.put(obj);
                     }
                 } catch (Exception ignored) {}
@@ -180,6 +196,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (partyServer != null) partyServer.stop();
         try { unregisterReceiver(ytReceiver); } catch (Exception ignored) {}
         try { unregisterReceiver(mediaCmdReceiver); } catch (Exception ignored) {}
     }
