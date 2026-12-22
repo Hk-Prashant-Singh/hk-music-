@@ -6,15 +6,9 @@
   <title>HK Music Pro</title>
   <style>
     :root {
-      --bg: #181a1f;
-      --surface: #21242b;
-      --text-main: #f3f4f6;
-      --text-muted: #848b98;
-      --accent-cyan: #00e5ff;
-      --accent-purple: #a855f7;
-      --accent-red: #ff2a5f;
-      --shadow-light: rgba(255, 255, 255, 0.04);
-      --shadow-dark: rgba(0, 0, 0, 0.78);
+      --bg: #181a1f; --surface: #21242b; --text-main: #f3f4f6; --text-muted: #848b98;
+      --accent-cyan: #00e5ff; --accent-purple: #a855f7; --accent-red: #ff2a5f;
+      --shadow-light: rgba(255, 255, 255, 0.04); --shadow-dark: rgba(0, 0, 0, 0.78);
       --track-bg: #121418;
       --dial-glow: -12px -12px 38px rgba(168, 85, 247, 0.38), 12px 12px 38px rgba(0, 229, 255, 0.28);
     }
@@ -25,21 +19,12 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-tap-highlight-color: transparent; }
     html, body { width: 100%; height: 100%; background: var(--bg); color: var(--text-main); overflow: hidden; }
 
-    .topbar {
-      position: fixed; top: 0; left: 0; right: 0; height: 64px;
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 16px; background: var(--bg); z-index: 20;
-    }
+    .topbar { position: fixed; top: 0; left: 0; right: 0; height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; background: var(--bg); z-index: 20; }
     .topbar-tabs { display: flex; gap: 4px; background: var(--track-bg); padding: 4px; border-radius: 99px; }
     .tab-pill { border: none; background: transparent; color: var(--text-muted); font-size: 11px; font-weight: 700; padding: 6px 10px; border-radius: 99px; cursor: pointer; }
     .tab-pill.active { background: var(--surface); color: var(--accent-cyan); }
-    .icon-btn {
-      width: 38px; height: 38px; border-radius: 50%; border: none; background: var(--surface); color: var(--text-main);
-      font-size: 16px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center;
-      box-shadow: -3px -3px 8px var(--shadow-light), 4px 4px 10px var(--shadow-dark);
-    }
+    .icon-btn { width: 38px; height: 38px; border-radius: 50%; border: none; background: var(--surface); color: var(--text-main); font-size: 16px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: -3px -3px 8px var(--shadow-light), 4px 4px 10px var(--shadow-dark); }
 
-    /* Fixed Viewport — Never Collapses in Android WebView */
     .pages-viewport { position: fixed; top: 64px; bottom: 0; left: 0; right: 0; overflow: hidden; }
     .pages-track { display: flex; width: 400vw; height: 100%; transition: transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1); }
     .page { width: 100vw; height: 100%; flex-shrink: 0; padding: 8px 20px 20px; display: flex; flex-direction: column; overflow: hidden; }
@@ -51,101 +36,83 @@
     .artist-name { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 
     .dial-section { display: flex; align-items: center; justify-content: center; position: relative; margin: auto 0; }
-    .dial-outer {
-      width: 205px; height: 205px; border-radius: 50%; background: var(--surface);
-      box-shadow: var(--dial-glow), -6px -6px 14px var(--shadow-light), 8px 8px 18px var(--shadow-dark);
-      display: flex; align-items: center; justify-content: center;
-    }
-    .dial-inner {
-      width: 174px; height: 174px; border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, #2e2640, #14161b);
-      box-shadow: inset 5px 5px 14px rgba(0,0,0,0.85), inset -2px -2px 10px rgba(168,85,247,0.3);
-      display: flex; align-items: center; justify-content: center;
-    }
+    .dial-outer { width: 200px; height: 200px; border-radius: 50%; background: var(--surface); box-shadow: var(--dial-glow), -6px -6px 14px var(--shadow-light), 8px 8px 18px var(--shadow-dark); display: flex; align-items: center; justify-content: center; }
+    .dial-inner { width: 170px; height: 170px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #2e2640, #14161b); box-shadow: inset 5px 5px 14px rgba(0,0,0,0.85), inset -2px -2px 10px rgba(168,85,247,0.3); display: flex; align-items: center; justify-content: center; }
     #analyzerCanvas { width: 130px; height: 84px; }
 
-    .party-banner {
-      display: none; align-self: center; font-size: 11px; font-weight: 700; padding: 5px 14px;
-      border-radius: 99px; background: rgba(0, 229, 255, 0.14); color: var(--accent-cyan);
-      border: 1px solid rgba(0, 229, 255, 0.4); margin-bottom: 6px;
+    .party-banner { display: none; align-self: center; font-size: 11px; font-weight: 700; padding: 5px 14px; border-radius: 99px; background: rgba(0, 229, 255, 0.14); color: var(--accent-cyan); border: 1px solid rgba(0, 229, 255, 0.4); margin-bottom: 6px; }
+
+    /* Draggable Seek Slider */
+    .progress-times { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+    .seek-slider {
+      -webkit-appearance: none; width: 100%; height: 6px; border-radius: 99px;
+      background: var(--track-bg); outline: none; margin: 6px 0;
+    }
+    .seek-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+      background: var(--accent-cyan); box-shadow: 0 0 10px var(--accent-cyan); cursor: pointer;
     }
 
-    .progress-times { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 6px; }
-    .progress-bar { width: 100%; height: 6px; border-radius: 99px; background: var(--track-bg); cursor: pointer; overflow: hidden; }
-    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent-purple), var(--accent-cyan)); }
-
-    .secondary-controls { display: flex; justify-content: center; gap: 24px; margin: 14px 0 16px; }
-    .mini-btn {
-      width: 38px; height: 38px; border-radius: 50%; border: none; background: var(--surface); color: var(--text-muted);
-      font-size: 15px; cursor: pointer; box-shadow: -4px -4px 8px var(--shadow-light), 4px 4px 9px var(--shadow-dark);
-    }
+    .secondary-controls { display: flex; justify-content: center; gap: 24px; margin: 12px 0 14px; }
+    .mini-btn { width: 38px; height: 38px; border-radius: 50%; border: none; background: var(--surface); color: var(--text-muted); font-size: 15px; cursor: pointer; box-shadow: -4px -4px 8px var(--shadow-light), 4px 4px 9px var(--shadow-dark); }
     .mini-btn.active { color: var(--accent-cyan); }
     .mini-btn.fav-active { color: var(--accent-red); }
 
     .main-controls { display: flex; align-items: center; justify-content: space-around; }
-    .ctrl-btn {
-      width: 54px; height: 54px; border-radius: 50%; border: none; background: var(--surface); color: var(--text-main);
-      font-size: 17px; cursor: pointer; box-shadow: -6px -6px 12px var(--shadow-light), 6px 6px 14px var(--shadow-dark);
-    }
-    .ctrl-btn.play-btn {
-      width: 68px; height: 68px; font-size: 22px; color: var(--accent-cyan);
-      box-shadow: 0 0 18px rgba(0,229,255,0.22), -6px -6px 14px var(--shadow-light), 6px 6px 16px var(--shadow-dark);
-    }
+    .ctrl-btn { width: 54px; height: 54px; border-radius: 50%; border: none; background: var(--surface); color: var(--text-main); font-size: 17px; cursor: pointer; box-shadow: -6px -6px 12px var(--shadow-light), 6px 6px 14px var(--shadow-dark); }
+    .ctrl-btn.play-btn { width: 68px; height: 68px; font-size: 22px; color: var(--accent-cyan); box-shadow: 0 0 18px rgba(0,229,255,0.22), -6px -6px 14px var(--shadow-light), 6px 6px 16px var(--shadow-dark); }
     .controls-locked { opacity: 0.35; pointer-events: none; }
 
-    /* Lists */
+    /* Lists + Active Playing Wave Animation */
     .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .list-header h2 { font-size: 17px; }
     .list-header span { font-size: 11px; color: var(--text-muted); }
-    .scroll-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: 16px; }
-    .list-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface); cursor: pointer; }
-    .item-idx { font-size: 12px; color: var(--text-muted); width: 26px; }
-    .item-title { font-size: 13px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 72vw; }
+    .scroll-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: 84px; }
+    .list-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface); cursor: pointer; border: 1px solid transparent; }
+    .list-item.now-playing { border-color: var(--accent-cyan); background: rgba(0, 229, 255, 0.08); }
+    .item-idx { font-size: 12px; color: var(--text-muted); width: 26px; display: flex; align-items: center; justify-content: center; }
+    .item-title { font-size: 13px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 68vw; }
+    .list-item.now-playing .item-title { color: var(--accent-cyan); font-weight: 700; }
     .item-sub { font-size: 11px; color: var(--text-muted); }
     .back-folder-btn { border: none; background: var(--surface); color: var(--accent-cyan); padding: 6px 12px; border-radius: 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
 
-    /* Direct YouTube Tab */
-    .yt-input-row { display: flex; gap: 8px; margin-bottom: 12px; }
-    .yt-input {
-      flex: 1; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);
-      background: var(--surface); color: var(--text-main); font-size: 13px; outline: none;
-    }
-    .yt-go-btn {
-      padding: 0 16px; border-radius: 12px; border: none; background: var(--accent-red);
-      color: #fff; font-weight: 700; font-size: 13px; cursor: pointer;
-    }
-    .yt-frame-wrap {
-      width: 100%; height: 210px; border-radius: 16px; overflow: hidden;
-      background: #000; margin-bottom: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.6);
-    }
-    #ytIframe { width: 100%; height: 100%; border: none; }
+    /* Animated Playing Bars in List */
+    .wave-anim { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
+    .wave-anim span { width: 3px; background: var(--accent-cyan); border-radius: 2px; animation: bounce 0.7s infinite ease-in-out alternate; }
+    .wave-anim span:nth-child(2) { animation-delay: 0.2s; }
+    .wave-anim span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce { from { height: 4px; } to { height: 14px; } }
 
-    /* 3-Line Menu Drawer & Overlays */
-    .overlay {
-      position: fixed; inset: 0; background: var(--bg); padding: 20px;
-      display: none; flex-direction: column; z-index: 60; overflow-y: auto;
+    /* Bottom Mini-Player (Swipe Up to Open Player) */
+    .mini-player {
+      position: fixed; bottom: 12px; left: 14px; right: 14px; height: 60px;
+      background: var(--surface); border-radius: 18px; padding: 8px 14px;
+      display: none; align-items: center; justify-content: space-between;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.7), 0 0 0 1px rgba(0,229,255,0.2);
+      z-index: 30;
     }
+    .mini-player.show { display: flex; }
+    .mini-info { flex: 1; overflow: hidden; padding-right: 10px; }
+    .mini-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--accent-cyan); }
+    .mini-sub { font-size: 10px; color: var(--text-muted); }
+    .mini-play-btn { width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--track-bg); color: var(--accent-cyan); font-size: 16px; cursor: pointer; }
+
+    /* Overlays */
+    .overlay { position: fixed; inset: 0; background: var(--bg); padding: 20px; display: none; flex-direction: column; z-index: 60; overflow-y: auto; }
     .overlay.open { display: flex; }
     .ov-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
-    .menu-card {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 16px; border-radius: 16px; background: var(--surface); margin-bottom: 12px; cursor: pointer;
-    }
+    .menu-card { display: flex; align-items: center; justify-content: space-between; padding: 16px; border-radius: 16px; background: var(--surface); margin-bottom: 12px; cursor: pointer; }
     .menu-card h4 { font-size: 15px; margin-bottom: 3px; }
     .menu-card p { font-size: 11px; color: var(--text-muted); }
 
-    /* Party Sync Panel */
     .party-box { background: var(--surface); padding: 16px; border-radius: 16px; margin-bottom: 14px; }
-    .party-btn {
-      width: 100%; padding: 12px; border-radius: 12px; border: none; font-weight: 700; font-size: 13px;
-      cursor: pointer; margin-top: 8px;
-    }
+    .party-btn { width: 100%; padding: 12px; border-radius: 12px; border: none; font-weight: 700; font-size: 13px; cursor: pointer; margin-top: 8px; }
     .btn-host { background: linear-gradient(90deg, var(--accent-purple), var(--accent-cyan)); color: #000; }
     .btn-join { background: var(--track-bg); color: var(--accent-cyan); border: 1px solid var(--accent-cyan); }
     .btn-stop { background: var(--accent-red); color: #fff; }
+    .yt-input { width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); background: var(--track-bg); color: var(--text-main); font-size: 13px; outline: none; }
     #qrImg { width: 160px; height: 160px; border-radius: 12px; background: #fff; padding: 6px; margin: 12px auto; display: none; }
 
-    /* EQ */
     .preset-row { display: flex; justify-content: space-between; gap: 6px; margin: 10px 0 8px; }
     .preset-btn { flex: 1; padding: 10px 4px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.06); background: var(--surface); color: var(--text-muted); font-size: 11px; font-weight: 700; cursor: pointer; }
     .preset-btn.active { color: var(--accent-cyan); border-color: var(--accent-cyan); }
@@ -160,7 +127,7 @@
   </style>
 </head>
 <body>
-  <audio id="audioPlayer" crossorigin="anonymous"></audio>
+  <audio id="audioPlayer"></audio>
 
   <div class="topbar">
     <button class="icon-btn" id="menuBtn">☰</button>
@@ -184,18 +151,14 @@
         </div>
 
         <div class="dial-section">
-          <div class="dial-outer">
-            <div class="dial-inner">
-              <canvas id="analyzerCanvas" width="130" height="84"></canvas>
-            </div>
-          </div>
+          <div class="dial-outer"><div class="dial-inner"><canvas id="analyzerCanvas" width="130" height="84"></canvas></div></div>
         </div>
 
         <div class="party-banner" id="partyBanner">HOST ACTIVE • 0 DEVICES</div>
 
         <div id="controlsWrap">
           <div class="progress-times"><span id="currTime">0:00</span><span id="durTime">0:00</span></div>
-          <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+          <input type="range" class="seek-slider" id="seekSlider" min="0" max="100" value="0" step="0.5" />
           <div class="secondary-controls">
             <button class="mini-btn" id="shuffleBtn">⇄</button>
             <button class="mini-btn" id="favBtn">♥</button>
@@ -225,81 +188,75 @@
         <div class="scroll-list" id="folderListEl"></div>
       </div>
 
-      <!-- Page 3: Direct YouTube -->
-      <div class="page">
-        <div class="list-header"><h2>Direct YouTube</h2><span>Host Sync Ready</span></div>
-        <div class="yt-input-row">
-          <input type="text" class="yt-input" id="ytInput" placeholder="Paste YouTube Link or Video ID..." />
-          <button class="yt-go-btn" id="ytPlayBtn">PLAY</button>
-        </div>
-        <div class="yt-frame-wrap">
-          <iframe id="ytIframe" allow="autoplay; encrypted-media" allowfullscreen></iframe>
-        </div>
-        <div style="font-size:11px; color:var(--text-muted); text-align:center;">
-          Host mode mein yahan play kiya gaya YouTube song sabhi connected devices par sync hoga.
-        </div>
+      <!-- Page 3: Normal Browser YouTube -->
+      <div class="page" style="justify-content:center; align-items:center; text-align:center; gap:14px;">
+        <div style="font-size:48px;">▶️</div>
+        <h2>YouTube Browser Mode</h2>
+        <p style="font-size:12px; color:var(--text-muted); max-width:280px;">
+          Normal browser jaisa YouTube khulega (No Error 153). Host mode mein jo bhi song play karoge, sabhi connected devices mein wahi play hoga!
+        </p>
+        <button class="party-btn btn-host" id="launchYtBrowserBtn" style="max-width:260px;">OPEN YOUTUBE BROWSER</button>
       </div>
     </div>
+  </div>
+
+  <!-- Swipe-Up Mini-Player Bar -->
+  <div class="mini-player" id="miniPlayer">
+    <div class="mini-info" id="miniTapArea">
+      <div class="mini-title" id="miniTitle">HK Music</div>
+      <div class="mini-sub">▲ Swipe up or tap for Player</div>
+    </div>
+    <button class="mini-play-btn" id="miniPlayBtn">▶</button>
   </div>
 
   <!-- 3-Line Menu Overlay -->
   <div class="overlay" id="menuOverlay">
     <div class="ov-header"><h3>HK Music Menu</h3><button class="icon-btn" id="closeMenuBtn">✕</button></div>
-
     <div class="menu-card" id="themeCard">
       <div><h4>Dark / Light Mode</h4><p id="themeSub">Currently Dark Mode</p></div>
       <span style="font-size:20px;" id="themeIcon">🌙</span>
     </div>
-
     <div class="menu-card" id="openFavCard">
       <div><h4>Favourite Music (♥)</h4><p id="favCountSub">0 favourite songs</p></div>
       <span style="color:var(--accent-red); font-size:18px;">♥</span>
     </div>
-
     <div class="menu-card" id="openPartyCard">
       <div><h4>Add Device (Party Sync)</h4><p>Host via Hotspot/Wi-Fi (10–20 Devices)</p></div>
       <span style="color:var(--accent-cyan); font-size:18px;">📡</span>
     </div>
-
     <div class="menu-card" id="ytNotifCard">
-      <div><h4>External Player Sync</h4><p>Catch Vanced / Spotify / YouTube notifications</p></div>
+      <div><h4>External Player Sync</h4><p>Catch Vanced / Spotify notifications</p></div>
       <span style="font-size:16px;">🔔</span>
     </div>
   </div>
 
-  <!-- Favourite Music Overlay -->
+  <!-- Favourite Overlay -->
   <div class="overlay" id="favOverlay">
     <div class="ov-header"><h3>Favourite Music ♥</h3><button class="icon-btn" id="closeFavBtn">✕</button></div>
     <div class="scroll-list" id="favListEl"></div>
   </div>
 
-  <!-- Add Device (Host / Join) Overlay -->
+  <!-- Party Sync Overlay -->
   <div class="overlay" id="partyOverlay">
     <div class="ov-header"><h3>Add Device (Party Sync)</h3><button class="icon-btn" id="closePartyBtn">✕</button></div>
-
     <div class="party-box">
       <h4 style="color:var(--accent-cyan);">1. Host Party (DJ Mode)</h4>
-      <p style="font-size:11px; color:var(--text-muted); margin-top:4px;">
-        Hotspot ON karein ya Wi-Fi se connect hon. Sirf aap song play/pause/change kar sakte hain.
-      </p>
+      <p style="font-size:11px; color:var(--text-muted); margin-top:4px;">Hotspot ON karein ya Wi-Fi se connect hon. Sirf aap control kar sakte hain.</p>
       <div id="hostIpText" style="font-size:13px; font-weight:700; margin-top:8px; color:var(--accent-purple);"></div>
       <img id="qrImg" alt="Host QR" />
       <button class="party-btn btn-host" id="startHostBtn">START HOST (Hotspot / Wi-Fi)</button>
       <button class="party-btn btn-stop" id="stopHostBtn" style="display:none;">STOP HOST</button>
     </div>
-
     <div class="party-box">
       <h4 style="color:var(--accent-purple);">2. Join Party (Friend Mode)</h4>
-      <p style="font-size:11px; color:var(--text-muted); margin-top:4px;">
-        Host ke Hotspot/Wi-Fi se connect hokar Host ka IP daalein. Controls lock rahenge.
-      </p>
-      <input type="text" class="yt-input" id="joinIpInput" placeholder="e.g. 192.168.43.1" style="width:100%; margin-top:10px;" />
+      <p style="font-size:11px; color:var(--text-muted); margin-top:4px;">Host ka IP daalein. Joiner ke controls lock rahenge.</p>
+      <input type="text" class="yt-input" id="joinIpInput" placeholder="e.g. 192.168.43.1" style="margin-top:10px;" />
       <button class="party-btn btn-join" id="joinPartyBtn">JOIN PARTY</button>
       <button class="party-btn btn-stop" id="leavePartyBtn" style="display:none;">LEAVE PARTY</button>
     </div>
   </div>
 
-  <!-- Equalizer Overlay -->
+  <!-- EQ Overlay -->
   <div class="overlay" id="eqOverlay">
     <div class="ov-header"><h3>Equalizer & Power</h3><button class="icon-btn" id="closeEqBtn">✕</button></div>
     <div class="preset-row">
@@ -319,15 +276,17 @@
 
   <script>
     let allTracks = [], currentQueue = [], currentIndex = 0, currentPage = 0, trackCounter = 0;
-    let isPlaying = false, isShuffle = false, isRepeat = false;
-    let partyRole = 'none'; // 'none' | 'host' | 'join'
-    let joinHostUrl = '', joinPollTimer = null, hostCountTimer = null;
-    let currentMode = 'local', currentYtId = '';
+    let currentFolderOpen = null, currentFolderTracks = [];
+    let isPlaying = false, isShuffle = false, isRepeat = false, isSeeking = false;
+    let partyRole = 'none', joinHostUrl = '', joinPollTimer = null, hostCountTimer = null;
+    let currentMode = 'local', currentYtUrl = '';
     let favourites = JSON.parse(localStorage.getItem('hk_favs') || '[]');
 
     const audio = document.getElementById('audioPlayer');
     const pagesTrack = document.getElementById('pagesTrack');
     const tabPills = document.querySelectorAll('.tab-pill');
+    const seekSlider = document.getElementById('seekSlider');
+    const miniPlayer = document.getElementById('miniPlayer');
     const canvas = document.getElementById('analyzerCanvas');
     const ctx = canvas.getContext('2d');
     let audioCtx = null, mediaSrc = null, analyser = null, dataArray = null;
@@ -337,9 +296,11 @@
       currentPage = Math.max(0, Math.min(3, idx));
       pagesTrack.style.transform = `translateX(-${currentPage * 100}vw)`;
       tabPills.forEach((p, i) => p.classList.toggle('active', i === currentPage));
+      miniPlayer.classList.toggle('show', currentPage !== 0 && currentQueue.length > 0);
     }
     tabPills.forEach(p => p.onclick = () => goToPage(Number(p.dataset.page)));
 
+    // Swipe Left/Right for Tabs
     let touchStartX = 0;
     document.getElementById('viewport').addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, { passive: true });
     document.getElementById('viewport').addEventListener('touchend', e => {
@@ -347,21 +308,34 @@
       if (Math.abs(dx) > 65) goToPage(dx < 0 ? currentPage + 1 : currentPage - 1);
     }, { passive: true });
 
-    // 3-Line Menu & Overlays
+    // Swipe Up on Mini-Player to Open Main Player
+    let miniStartY = 0;
+    miniPlayer.addEventListener('touchstart', e => { miniStartY = e.touches[0].clientY; }, { passive: true });
+    miniPlayer.addEventListener('touchend', e => {
+      if (miniStartY - e.changedTouches[0].clientY > 30) goToPage(0);
+    }, { passive: true });
+    document.getElementById('miniTapArea').onclick = () => goToPage(0);
+
+    // Normal YouTube Browser Launch & Sync
+    document.getElementById('launchYtBrowserBtn').onclick = () => {
+      if (window.HKBridge && window.HKBridge.openYouTubeBrowser) window.HKBridge.openYouTubeBrowser('https://m.youtube.com');
+    };
+    window.onYtBrowserUrl = url => {
+      if (partyRole === 'join') return;
+      audio.pause(); isPlaying = true; currentMode = 'youtube'; currentYtUrl = url; trackCounter++;
+      pushHostState();
+    };
+
+    // Overlays
     const openOv = id => document.getElementById(id).classList.add('open');
     const closeOv = id => document.getElementById(id).classList.remove('open');
-    document.getElementById('menuBtn').onclick = () => {
-      document.getElementById('favCountSub').textContent = `${favourites.length} favourite songs`;
-      openOv('menuOverlay');
-    };
+    document.getElementById('menuBtn').onclick = () => { document.getElementById('favCountSub').textContent = `${favourites.length} favourite songs`; openOv('menuOverlay'); };
     document.getElementById('closeMenuBtn').onclick = () => closeOv('menuOverlay');
     document.getElementById('openFavCard').onclick = () => { closeOv('menuOverlay'); renderFavList(); openOv('favOverlay'); };
     document.getElementById('closeFavBtn').onclick = () => closeOv('favOverlay');
     document.getElementById('openPartyCard').onclick = () => { closeOv('menuOverlay'); openOv('partyOverlay'); };
     document.getElementById('closePartyBtn').onclick = () => closeOv('partyOverlay');
-    document.getElementById('ytNotifCard').onclick = () => {
-      if (window.HKBridge && window.HKBridge.openNotificationAccess) window.HKBridge.openNotificationAccess();
-    };
+    document.getElementById('ytNotifCard').onclick = () => { if (window.HKBridge && window.HKBridge.openNotificationAccess) window.HKBridge.openNotificationAccess(); };
     document.getElementById('themeCard').onclick = () => {
       document.body.classList.toggle('light');
       const isLight = document.body.classList.contains('light');
@@ -369,19 +343,10 @@
       document.getElementById('themeIcon').textContent = isLight ? '☀️' : '🌙';
     };
 
-    // Native Sync & Notification
     function pushHostState() {
       if (!window.HKBridge || !window.HKBridge.syncHostState) return;
       const t = currentQueue[currentIndex];
-      const state = {
-        mode: currentMode,
-        playing: isPlaying,
-        pos: audio.currentTime || 0,
-        trackId: trackCounter,
-        title: t ? t.title : 'HK Music',
-        artist: t ? t.artist : 'Ready',
-        ytId: currentYtId
-      };
+      const state = { mode: currentMode, playing: isPlaying, pos: audio.currentTime || 0, trackId: trackCounter, title: t ? t.title : 'HK Music', artist: t ? t.artist : 'Ready', ytUrl: currentYtUrl };
       window.HKBridge.syncHostState(t ? t.path : '', JSON.stringify(state));
     }
 
@@ -400,7 +365,6 @@
       document.getElementById('npArtist').textContent = artist;
     };
 
-    // Audio Engine & Analyzer
     function initAudioContext() {
       try {
         if (!audioCtx) {
@@ -436,28 +400,35 @@
     }
     drawAnalyzer();
 
-    // Load Device Tracks
+    const waveHtml = '<div class="wave-anim"><span></span><span></span><span></span></div>';
+    function refreshActiveHighlights() {
+      renderAllList();
+      if (currentFolderOpen) openFolder(currentFolderOpen, currentFolderTracks);
+    }
+
     window.loadDeviceTracks = list => {
-      allTracks = list || [];
-      currentQueue = [...allTracks];
+      allTracks = list || []; currentQueue = [...allTracks];
       document.getElementById('playlistTag').textContent = `AUTO DETECTED • ${allTracks.length} SONGS`;
       document.getElementById('allCount').textContent = `${allTracks.length} songs`;
-      renderAllList();
-      renderFolders();
+      renderAllList(); renderFolders();
       if (currentQueue.length > 0) loadTrack(0, false);
     };
 
     function renderAllList() {
       const el = document.getElementById('allListEl'); el.innerHTML = '';
+      const activePath = currentQueue[currentIndex] ? currentQueue[currentIndex].path : '';
       allTracks.forEach((t, i) => {
-        const div = document.createElement('div'); div.className = 'list-item';
-        div.innerHTML = `<div class="item-idx">${String(i+1).padStart(2,'0')}</div><div><div class="item-title">${t.title}</div><div class="item-sub">${t.folder} • ${t.artist}</div></div>`;
-        div.onclick = () => { if (partyRole === 'join') return; currentQueue = [...allTracks]; loadTrack(i, true); goToPage(0); };
+        const isNow = t.path === activePath;
+        const div = document.createElement('div');
+        div.className = 'list-item' + (isNow ? ' now-playing' : '');
+        div.innerHTML = `<div class="item-idx">${isNow && isPlaying ? waveHtml : String(i+1).padStart(2,'0')}</div><div><div class="item-title">${t.title}</div><div class="item-sub">${t.folder} • ${t.artist}</div></div>`;
+        div.onclick = () => { if (partyRole === 'join') return; currentQueue = [...allTracks]; loadTrack(i, true); };
         el.appendChild(div);
       });
     }
 
     function renderFolders() {
+      currentFolderOpen = null;
       const el = document.getElementById('folderListEl');
       document.getElementById('backFoldersBtn').style.display = 'none';
       document.getElementById('folderTitle').textContent = 'Folders'; el.innerHTML = '';
@@ -472,36 +443,37 @@
     }
 
     function openFolder(name, tracks) {
+      currentFolderOpen = name; currentFolderTracks = tracks;
       const el = document.getElementById('folderListEl');
+      const activePath = currentQueue[currentIndex] ? currentQueue[currentIndex].path : '';
       document.getElementById('backFoldersBtn').style.display = 'inline-block';
       document.getElementById('folderTitle').textContent = name;
       document.getElementById('folderCount').textContent = `${tracks.length} songs`; el.innerHTML = '';
       tracks.forEach((t, i) => {
-        const div = document.createElement('div'); div.className = 'list-item';
-        div.innerHTML = `<div class="item-idx">${String(i+1).padStart(2,'0')}</div><div><div class="item-title">${t.title}</div><div class="item-sub">${t.artist}</div></div>`;
-        div.onclick = () => { if (partyRole === 'join') return; currentQueue = [...tracks]; loadTrack(i, true); goToPage(0); }; el.appendChild(div);
+        const isNow = t.path === activePath;
+        const div = document.createElement('div');
+        div.className = 'list-item' + (isNow ? ' now-playing' : '');
+        div.innerHTML = `<div class="item-idx">${isNow && isPlaying ? waveHtml : String(i+1).padStart(2,'0')}</div><div><div class="item-title">${t.title}</div><div class="item-sub">${t.artist}</div></div>`;
+        div.onclick = () => { if (partyRole === 'join') return; currentQueue = [...tracks]; loadTrack(i, true); };
+        el.appendChild(div);
       });
     }
     document.getElementById('backFoldersBtn').onclick = renderFolders;
 
-    // Favourite Music Logic
+    // Favourite Logic
     function updateFavBtn() {
       const t = currentQueue[currentIndex];
-      const isFav = t && favourites.some(f => f.path === t.path);
-      document.getElementById('favBtn').classList.toggle('fav-active', !!isFav);
+      document.getElementById('favBtn').classList.toggle('fav-active', !!(t && favourites.some(f => f.path === t.path)));
     }
     document.getElementById('favBtn').onclick = () => {
-      const t = currentQueue[currentIndex];
-      if (!t) return;
+      const t = currentQueue[currentIndex]; if (!t) return;
       const idx = favourites.findIndex(f => f.path === t.path);
-      if (idx >= 0) favourites.splice(idx, 1);
-      else favourites.push(t);
-      localStorage.setItem('hk_favs', JSON.stringify(favourites));
-      updateFavBtn();
+      if (idx >= 0) favourites.splice(idx, 1); else favourites.push(t);
+      localStorage.setItem('hk_favs', JSON.stringify(favourites)); updateFavBtn();
     };
     function renderFavList() {
       const el = document.getElementById('favListEl'); el.innerHTML = '';
-      if (!favourites.length) { el.innerHTML = '<div style="text-align:center;color:var(--text-muted);margin-top:40px;">No favourite songs yet. Tap ♥ on any song!</div>'; return; }
+      if (!favourites.length) { el.innerHTML = '<div style="text-align:center;color:var(--text-muted);margin-top:40px;">No favourite songs yet.</div>'; return; }
       favourites.forEach((t, i) => {
         const div = document.createElement('div'); div.className = 'list-item';
         div.innerHTML = `<div class="item-idx" style="color:var(--accent-red);">♥</div><div><div class="item-title">${t.title}</div><div class="item-sub">${t.artist}</div></div>`;
@@ -510,8 +482,13 @@
       });
     }
 
-    // Core Player (100% HTTP Stream via PartyServer)
     function fmt(s) { return isNaN(s) ? "0:00" : `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`; }
+    function syncPlayButtons() {
+      const sym = isPlaying ? '❚❚' : '▶';
+      document.getElementById('playBtn').textContent = sym;
+      document.getElementById('miniPlayBtn').textContent = sym;
+    }
+
     function loadTrack(idx, autoPlay) {
       if (!currentQueue.length) return;
       currentMode = 'local';
@@ -519,39 +496,51 @@
       trackCounter++;
       const t = currentQueue[currentIndex];
       document.getElementById('npTitle').textContent = t.title;
+      document.getElementById('miniTitle').textContent = t.title;
       document.getElementById('npArtist').textContent = `${t.folder || 'Music'} • ${t.artist}`;
       updateFavBtn();
-
       pushHostState();
+
       audio.src = `http://127.0.0.1:8080/audio?id=${trackCounter}`;
       audio.load();
       if (autoPlay) {
-        isPlaying = true;
-        document.getElementById('playBtn').textContent = '❚❚';
-        initAudioContext();
+        isPlaying = true; syncPlayButtons(); initAudioContext();
         audio.play().catch(() => {});
       }
       notifyNative();
+      refreshActiveHighlights();
     }
 
     window.hkPrev = () => { if (partyRole !== 'join') loadTrack(currentIndex - 1, true); };
     window.hkNext = () => { if (partyRole !== 'join') loadTrack(isShuffle ? Math.floor(Math.random()*currentQueue.length) : currentIndex + 1, true); };
     window.hkToggle = () => {
       if (partyRole === 'join' || !currentQueue.length) return;
-      isPlaying = !isPlaying;
-      document.getElementById('playBtn').textContent = isPlaying ? '❚❚' : '▶';
+      isPlaying = !isPlaying; syncPlayButtons();
       if (isPlaying) { initAudioContext(); audio.play().catch(() => {}); } else audio.pause();
-      notifyNative();
+      notifyNative(); refreshActiveHighlights();
     };
     document.getElementById('playBtn').onclick = window.hkToggle;
+    document.getElementById('miniPlayBtn').onclick = window.hkToggle;
     document.getElementById('prevBtn').onclick = window.hkPrev;
     document.getElementById('nextBtn').onclick = window.hkNext;
     document.getElementById('shuffleBtn').onclick = function() { isShuffle = !isShuffle; this.classList.toggle('active', isShuffle); };
     document.getElementById('repeatBtn').onclick = function() { isRepeat = !isRepeat; this.classList.toggle('active', isRepeat); };
 
+    // Draggable Seek Slider Events
+    seekSlider.addEventListener('input', () => {
+      if (partyRole === 'join' || !audio.duration) return;
+      isSeeking = true;
+      document.getElementById('currTime').textContent = fmt((seekSlider.value / 100) * audio.duration);
+    });
+    seekSlider.addEventListener('change', () => {
+      if (partyRole === 'join' || !audio.duration) return;
+      audio.currentTime = (seekSlider.value / 100) * audio.duration;
+      isSeeking = false; pushHostState();
+    });
+
     audio.ontimeupdate = () => {
-      if (audio.duration) {
-        document.getElementById('progressFill').style.width = `${(audio.currentTime / audio.duration) * 100}%`;
+      if (audio.duration && !isSeeking) {
+        seekSlider.value = (audio.currentTime / audio.duration) * 100;
         document.getElementById('currTime').textContent = fmt(audio.currentTime);
         document.getElementById('durTime').textContent = fmt(audio.duration);
         if (partyRole === 'host') pushHostState();
@@ -563,28 +552,8 @@
       else if (isShuffle) loadTrack(Math.floor(Math.random()*currentQueue.length), true);
       else loadTrack(currentIndex + 1, true);
     };
-    document.getElementById('progressBar').onclick = e => {
-      if (partyRole === 'join' || !audio.duration) return;
-      const r = e.currentTarget.getBoundingClientRect();
-      audio.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * audio.duration;
-      pushHostState();
-    };
 
-    // Direct YouTube Player
-    function extractYtId(url) {
-      const m = url.match(/(?:v=|youtu\.be\/|shorts\/)([a-zA-Z0-9_-]{11})/);
-      return m ? m[1] : (url.trim().length === 11 ? url.trim() : '');
-    }
-    document.getElementById('ytPlayBtn').onclick = () => {
-      if (partyRole === 'join') return;
-      const id = extractYtId(document.getElementById('ytInput').value);
-      if (!id) { alert('Valid YouTube link ya Video ID daalein'); return; }
-      audio.pause(); isPlaying = true; currentMode = 'youtube'; currentYtId = id; trackCounter++;
-      document.getElementById('ytIframe').src = `https://www.youtube.com/embed/${id}?autoplay=1&enablejsapi=1`;
-      pushHostState();
-    };
-
-    // Party Sync: Host & Join (10–20 Devices)
+    // Party Sync Host & Join
     document.getElementById('startHostBtn').onclick = () => {
       partyRole = 'host';
       const ip = (window.HKBridge && window.HKBridge.getHostIp) ? window.HKBridge.getHostIp() : '192.168.43.1';
@@ -603,47 +572,39 @@
     };
 
     document.getElementById('stopHostBtn').onclick = () => {
-      partyRole = 'none';
-      clearInterval(hostCountTimer);
-      document.getElementById('qrImg').style.display = 'none';
-      document.getElementById('hostIpText').textContent = '';
-      document.getElementById('startHostBtn').style.display = 'block';
-      document.getElementById('stopHostBtn').style.display = 'none';
+      partyRole = 'none'; clearInterval(hostCountTimer);
+      document.getElementById('qrImg').style.display = 'none'; document.getElementById('hostIpText').textContent = '';
+      document.getElementById('startHostBtn').style.display = 'block'; document.getElementById('stopHostBtn').style.display = 'none';
       document.getElementById('partyBanner').style.display = 'none';
     };
 
     let lastSyncedTrackId = -1;
     document.getElementById('joinPartyBtn').onclick = () => {
       const ip = document.getElementById('joinIpInput').value.trim();
-      if (!ip) { alert('Host ka IP daalein (e.g. 192.168.43.1)'); return; }
-      partyRole = 'join';
-      joinHostUrl = `http://${ip}:8080`;
+      if (!ip) { alert('Host ka IP daalein'); return; }
+      partyRole = 'join'; joinHostUrl = `http://${ip}:8080`;
       document.getElementById('controlsWrap').classList.add('controls-locked');
-      document.getElementById('joinPartyBtn').style.display = 'none';
-      document.getElementById('leavePartyBtn').style.display = 'block';
+      document.getElementById('joinPartyBtn').style.display = 'none'; document.getElementById('leavePartyBtn').style.display = 'block';
       document.getElementById('partyBanner').style.display = 'block';
       document.getElementById('partyBanner').textContent = `JOINED HOST (${ip}) • CONTROLS LOCKED`;
-      closeOv('partyOverlay');
-      goToPage(0);
+      closeOv('partyOverlay'); goToPage(0);
 
       joinPollTimer = setInterval(async () => {
         try {
           const res = await fetch(`${joinHostUrl}/state`);
           const st = await res.json();
-          if (st.mode === 'youtube' && st.ytId) {
+          if (st.mode === 'youtube' && st.ytUrl) {
             audio.pause();
             if (st.trackId !== lastSyncedTrackId) {
               lastSyncedTrackId = st.trackId;
-              document.getElementById('ytIframe').src = `https://www.youtube.com/embed/${st.ytId}?autoplay=1`;
-              goToPage(3);
+              if (window.HKBridge && window.HKBridge.openYouTubeBrowser) window.HKBridge.openYouTubeBrowser(st.ytUrl);
             }
           } else {
             document.getElementById('npTitle').textContent = st.title || 'Host Audio';
             document.getElementById('npArtist').textContent = `HOST SYNC • ${st.artist || ''}`;
             if (st.trackId !== lastSyncedTrackId) {
               lastSyncedTrackId = st.trackId;
-              audio.src = `${joinHostUrl}/audio?id=${st.trackId}`;
-              audio.load();
+              audio.src = `${joinHostUrl}/audio?id=${st.trackId}`; audio.load();
             }
             if (st.playing) {
               if (Math.abs(audio.currentTime - st.pos) > 0.6) audio.currentTime = st.pos;
@@ -653,47 +614,32 @@
               if (!audio.paused) audio.pause();
               isPlaying = false;
             }
+            syncPlayButtons();
           }
         } catch (e) {}
       }, 1000);
     };
 
     document.getElementById('leavePartyBtn').onclick = () => {
-      partyRole = 'none';
-      clearInterval(joinPollTimer);
-      lastSyncedTrackId = -1;
+      partyRole = 'none'; clearInterval(joinPollTimer); lastSyncedTrackId = -1;
       document.getElementById('controlsWrap').classList.remove('controls-locked');
-      document.getElementById('joinPartyBtn').style.display = 'block';
-      document.getElementById('leavePartyBtn').style.display = 'none';
-      document.getElementById('partyBanner').style.display = 'none';
-      audio.pause();
+      document.getElementById('joinPartyBtn').style.display = 'block'; document.getElementById('leavePartyBtn').style.display = 'none';
+      document.getElementById('partyBanner').style.display = 'none'; audio.pause();
     };
 
-    // EQ Wiring
-    const bassSlider = document.getElementById('bassSlider');
-    const midSlider = document.getElementById('midSlider');
-    const trebleSlider = document.getElementById('trebleSlider');
-    const boostSlider = document.getElementById('boostSlider');
+    // EQ
+    const bassSlider = document.getElementById('bassSlider'), midSlider = document.getElementById('midSlider'), trebleSlider = document.getElementById('trebleSlider'), boostSlider = document.getElementById('boostSlider');
     const presets = { 1: [0,0,0,100], 2: [12,2,4,160], 3: [2,8,6,130], 4: [10,4,9,200], 5: [14,6,11,240] };
-
     function applyEQ() {
       initAudioContext();
-      if (bassFilter) {
-        bassFilter.gain.value = Number(bassSlider.value); midFilter.gain.value = Number(midSlider.value);
-        trebleFilter.gain.value = Number(trebleSlider.value); preampGain.gain.value = Number(boostSlider.value) / 100;
-      }
-      document.getElementById('bassVal').textContent = `${bassSlider.value} dB`;
-      document.getElementById('midVal').textContent = `${midSlider.value} dB`;
-      document.getElementById('trebleVal').textContent = `${trebleSlider.value} dB`;
-      document.getElementById('boostVal').textContent = `${boostSlider.value}%`;
+      if (bassFilter) { bassFilter.gain.value = Number(bassSlider.value); midFilter.gain.value = Number(midSlider.value); trebleFilter.gain.value = Number(trebleSlider.value); preampGain.gain.value = Number(boostSlider.value) / 100; }
+      document.getElementById('bassVal').textContent = `${bassSlider.value} dB`; document.getElementById('midVal').textContent = `${midSlider.value} dB`;
+      document.getElementById('trebleVal').textContent = `${trebleSlider.value} dB`; document.getElementById('boostVal').textContent = `${boostSlider.value}%`;
     }
     document.querySelectorAll('.preset-btn').forEach(btn => {
       btn.onclick = () => {
-        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        const [b, m, t, p] = presets[btn.dataset.p];
-        bassSlider.value = b; midSlider.value = m; trebleSlider.value = t; boostSlider.value = p;
-        applyEQ();
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active');
+        const [b, m, t, p] = presets[btn.dataset.p]; bassSlider.value = b; midSlider.value = m; trebleSlider.value = t; boostSlider.value = p; applyEQ();
       };
     });
     bassSlider.oninput = midSlider.oninput = trebleSlider.oninput = boostSlider.oninput = applyEQ;
