@@ -23,6 +23,7 @@ public class MediaPlaybackService extends Service {
     private String currentTitle = "HK Music Pro";
     private String currentArtist = "Ready";
     private boolean isPlaying = false;
+    private boolean isProjectionActive = false;
 
     @Override
     public void onCreate() {
@@ -40,6 +41,9 @@ public class MediaPlaybackService extends Service {
                 if (t != null) currentTitle = t;
                 if (a != null) currentArtist = a;
                 isPlaying = intent.getBooleanExtra("playing", false);
+                if (intent.hasExtra("projection")) {
+                    isProjectionActive = intent.getBooleanExtra("projection", false);
+                }
             } else if (ACTION_PREV.equals(action) || ACTION_TOGGLE.equals(action) || ACTION_NEXT.equals(action)) {
                 Intent cmdIntent = new Intent(ACTION_BROADCAST_CMD);
                 cmdIntent.setPackage(getPackageName());
@@ -54,26 +58,22 @@ public class MediaPlaybackService extends Service {
     }
 
     private void startForegroundWithType(Notification notification) {
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION;
-                }
-                startForeground(NOTIF_ID, notification, type);
-            } else {
-                startForeground(NOTIF_ID, notification);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK;
+            if (isProjectionActive) {
+                type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION;
             }
-        } catch (Exception e) {
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIF_ID, notification, type);
+            } catch (Exception e) {
+                try {
                     startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-                } else {
+                } catch (Exception ignored) {
                     startForeground(NOTIF_ID, notification);
                 }
-            } catch (Exception ignored) {
-                startForeground(NOTIF_ID, notification);
             }
+        } else {
+            startForeground(NOTIF_ID, notification);
         }
     }
 
