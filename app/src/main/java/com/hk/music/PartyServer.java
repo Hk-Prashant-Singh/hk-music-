@@ -155,7 +155,7 @@ public class PartyServer {
         }
     }
 
-    // Ultra-Low Latency UDP AudioTrack Receiver (Joiner)
+    // Ultra-Low Latency UDP AudioTrack Receiver (Joiner - No Strict IP Drop)
     public void startUdpAudioReceiver(String hostIp) {
         stopUdpAudioReceiver();
         receivingAudio = true;
@@ -197,10 +197,6 @@ public class PartyServer {
                 DatagramPacket packet = new DatagramPacket(buf, buf.length);
                 while (receivingAudio && audioRecvSocket != null && !audioRecvSocket.isClosed()) {
                     audioRecvSocket.receive(packet);
-                    String sender = packet.getAddress().getHostAddress();
-                    if (hostIp != null && !hostIp.isEmpty() && sender != null && !sender.equals(hostIp)) {
-                        continue;
-                    }
                     if (packet.getLength() > 0 && audioTrack != null) {
                         audioTrack.write(packet.getData(), 0, packet.getLength());
                     }
