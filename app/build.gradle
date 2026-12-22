@@ -1,9 +1,11 @@
 plugins {
     id 'com.android.application'
 }
+
 android {
     namespace 'com.hk.music'
     compileSdk 34
+
     defaultConfig {
         applicationId "com.hk.music"
         minSdk 24
@@ -11,7 +13,10 @@ android {
         versionCode 1
         versionName "1.0"
     }
+
     buildTypes {
-        release { minifyEnabled false }
+        release {
+            minifyEnabled false
+        }
     }
 }
