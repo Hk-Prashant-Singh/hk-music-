@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>HK Music Pro v3</title>
+  <title>HK Music Pro v4</title>
   <style>
     :root {
       --bg: #181a1f; --surface: #21242b; --text-main: #f3f4f6; --text-muted: #848b98;
-      --accent-cyan: #00e5ff; --accent-purple: #a855f7; --accent-red: #ff2a5f;
+      --accent-cyan: #00e5ff; --accent-purple: #a855f7; --accent-red: #ff2a5f; --accent-green: #22c55e;
       --shadow-light: rgba(255, 255, 255, 0.04); --shadow-dark: rgba(0, 0, 0, 0.78);
       --track-bg: #121418;
       --dial-glow: -12px -12px 38px rgba(168, 85, 247, 0.38), 12px 12px 38px rgba(0, 229, 255, 0.28);
@@ -40,7 +40,8 @@
     .dial-inner { width: 170px; height: 170px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #2e2640, #14161b); box-shadow: inset 5px 5px 14px rgba(0,0,0,0.85), inset -2px -2px 10px rgba(168,85,247,0.3); display: flex; align-items: center; justify-content: center; }
     #analyzerCanvas { width: 130px; height: 84px; }
 
-    .party-banner { display: none; align-self: center; font-size: 11px; font-weight: 700; padding: 5px 14px; border-radius: 99px; background: rgba(0, 229, 255, 0.14); color: var(--accent-cyan); border: 1px solid rgba(0, 229, 255, 0.4); margin-bottom: 6px; }
+    .party-banner { display: none; align-self: center; font-size: 11px; font-weight: 700; padding: 5px 14px; border-radius: 99px; background: rgba(0, 229, 255, 0.14); color: var(--accent-cyan); border: 1px solid rgba(0, 229, 255, 0.4); margin-bottom: 6px; text-align: center; }
+    .party-banner.reconnecting { background: rgba(255, 42, 95, 0.16); color: var(--accent-red); border-color: var(--accent-red); }
 
     .progress-times { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
     .seek-slider { -webkit-appearance: none; width: 100%; height: 6px; border-radius: 99px; background: var(--track-bg); outline: none; margin: 6px 0; }
@@ -54,7 +55,7 @@
     .main-controls { display: flex; align-items: center; justify-content: space-around; }
     .ctrl-btn { width: 54px; height: 54px; border-radius: 50%; border: none; background: var(--surface); color: var(--text-main); font-size: 17px; cursor: pointer; box-shadow: -6px -6px 12px var(--shadow-light), 6px 6px 14px var(--shadow-dark); }
     .ctrl-btn.play-btn { width: 68px; height: 68px; font-size: 22px; color: var(--accent-cyan); box-shadow: 0 0 18px rgba(0,229,255,0.22), -6px -6px 14px var(--shadow-light), 6px 6px 16px var(--shadow-dark); }
-    .controls-locked { opacity: 0.35; pointer-events: none; }
+    .controls-locked { opacity: 0.32; pointer-events: none; }
 
     /* Lists + Wave Animation */
     .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
@@ -86,9 +87,9 @@
     /* Overlays & Stylish Menu Buttons */
     .overlay { position: fixed; inset: 0; background: var(--bg); padding: 20px; display: none; flex-direction: column; z-index: 60; overflow-y: auto; }
     .overlay.open { display: flex; }
-    .ov-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .ov-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 
-    .menu-btn-list { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
+    .menu-btn-list { display: flex; flex-direction: column; gap: 14px; margin-top: 6px; }
     .stylish-menu-btn {
       display: flex; align-items: center; justify-content: space-between;
       padding: 16px 18px; border-radius: 18px; background: var(--surface);
@@ -103,13 +104,24 @@
     .smb-text p { font-size: 11px; color: var(--text-muted); }
     .smb-arrow { color: var(--accent-cyan); font-size: 16px; font-weight: 700; }
 
-    .party-box { background: var(--surface); padding: 16px; border-radius: 16px; margin-bottom: 14px; }
-    .party-btn { width: 100%; padding: 12px; border-radius: 12px; border: none; font-weight: 700; font-size: 13px; cursor: pointer; margin-top: 8px; }
+    /* Party Sync Cards */
+    .party-box { background: var(--surface); padding: 15px; border-radius: 16px; margin-bottom: 14px; border: 1px solid rgba(255,255,255,0.05); }
+    .hk-input { width: 100%; padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(0,229,255,0.25); background: var(--track-bg); color: var(--text-main); font-size: 13px; outline: none; margin-top: 8px; user-select: text; }
+    .party-btn { width: 100%; padding: 12px; border-radius: 12px; border: none; font-weight: 700; font-size: 13px; cursor: pointer; margin-top: 10px; }
     .btn-host { background: linear-gradient(90deg, var(--accent-purple), var(--accent-cyan)); color: #000; }
     .btn-join { background: var(--track-bg); color: var(--accent-cyan); border: 1px solid var(--accent-cyan); }
     .btn-stop { background: var(--accent-red); color: #fff; }
-    #qrImg { width: 175px; height: 175px; border-radius: 12px; background: #fff; padding: 6px; margin: 12px auto; display: none; }
+    #qrImg { width: 165px; height: 165px; border-radius: 12px; background: #fff; padding: 6px; margin: 12px auto; display: none; }
 
+    .device-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: var(--track-bg); margin-top: 8px; }
+    .dev-name { font-size: 13px; font-weight: 700; color: var(--text-main); }
+    .dev-ip { font-size: 10px; color: var(--text-muted); }
+    .badge { font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 99px; }
+    .badge-on { background: rgba(34, 197, 94, 0.18); color: var(--accent-green); border: 1px solid var(--accent-green); }
+    .badge-wait { background: rgba(132, 139, 152, 0.18); color: var(--text-muted); border: 1px solid var(--text-muted); }
+    .badge-tap { background: var(--accent-cyan); color: #000; cursor: pointer; border: none; }
+
+    /* EQ */
     .preset-row { display: flex; justify-content: space-between; gap: 6px; margin: 10px 0 8px; }
     .preset-btn { flex: 1; padding: 10px 4px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.06); background: var(--surface); color: var(--text-muted); font-size: 11px; font-weight: 700; cursor: pointer; }
     .preset-btn.active { color: var(--accent-cyan); border-color: var(--accent-cyan); }
@@ -185,14 +197,14 @@
         <div class="scroll-list" id="folderListEl"></div>
       </div>
 
-      <!-- Page 3: Direct YouTube (Native WebView renders right here) -->
+      <!-- Page 3: Direct YouTube -->
       <div class="page" style="justify-content:center; align-items:center; text-align:center;">
         <p style="font-size:13px; color:var(--text-muted);">Loading Direct YouTube...</p>
       </div>
     </div>
   </div>
 
-  <!-- Swipe-Up Mini-Player Bar -->
+  <!-- Swipe-Up Mini-Player -->
   <div class="mini-player" id="miniPlayer">
     <div class="mini-info" id="miniTapArea">
       <div class="mini-title" id="miniTitle">HK Music</div>
@@ -224,7 +236,7 @@
       <div class="stylish-menu-btn" id="openPartyCard" style="border-color: rgba(0,229,255,0.35);">
         <div class="smb-left">
           <div class="smb-icon" style="color:var(--accent-cyan);">📡</div>
-          <div class="smb-text"><h4>Add Device (Party Sync)</h4><p>Host QR & Camera Scanner (10–20 Devices)</p></div>
+          <div class="smb-text"><h4>Add Device (Party Sync)</h4><p>Auto-Detect, QR Scan & Admin List</p></div>
         </div>
         <span class="smb-arrow">›</span>
       </div>
@@ -245,23 +257,56 @@
     <div class="scroll-list" id="favListEl"></div>
   </div>
 
-  <!-- Party Sync Overlay (Only QR Scan Join) -->
+  <!-- Party Sync Overlay (v4.0 Full Networking) -->
   <div class="overlay" id="partyOverlay">
     <div class="ov-header"><h3>Add Device (Party Sync)</h3><button class="icon-btn" id="closePartyBtn">✕</button></div>
+
+    <!-- User Name Card -->
     <div class="party-box">
-      <h4 style="color:var(--accent-cyan);">1. Host Party (DJ Mode)</h4>
-      <p style="font-size:11px; color:var(--text-muted); margin-top:4px;">Hotspot ON karein ya Wi-Fi se connect hon. Sirf aap control kar sakte hain.</p>
-      <div id="hostIpText" style="font-size:13px; font-weight:700; margin-top:8px; color:var(--accent-purple);"></div>
-      <img id="qrImg" alt="Host QR" />
-      <button class="party-btn btn-host" id="startHostBtn">START HOST (Generate QR)</button>
-      <button class="party-btn btn-stop" id="stopHostBtn" style="display:none;">STOP HOST</button>
+      <h4 style="color:var(--text-main); font-size:13px;">👤 Aapka Naam (Host / Friend)</h4>
+      <input type="text" class="hk-input" id="myNameInput" placeholder="Apna naam likhein (e.g. Prashant)" />
     </div>
 
-    <div class="party-box">
-      <h4 style="color:var(--accent-purple);">2. Join Party (Scan Host QR)</h4>
-      <p style="font-size:11px; color:var(--text-muted); margin-top:4px;">Host ke Hotspot/Wi-Fi se connect hokar Host ka QR scan karein. Bina active Host ke connect nahi hoga.</p>
+    <!-- 1. Host Box (Hidden when user is a Joiner) -->
+    <div class="party-box" id="hostBox">
+      <h4 style="color:var(--accent-cyan);">1. Host Party (Admin Mode)</h4>
+      <p style="font-size:11px; color:var(--text-muted); margin-top:4px;">Sirf Admin hi play, pause, seek aur song change kar sakta hai.</p>
+      <div id="hostIpText" style="font-size:13px; font-weight:700; margin-top:8px; color:var(--accent-purple);"></div>
+      <img id="qrImg" alt="Host QR" />
+      <button class="party-btn btn-host" id="startHostBtn">START HOST (Hotspot / Wi-Fi)</button>
+      <button class="party-btn btn-stop" id="stopHostBtn" style="display:none;">STOP HOST</button>
+
+      <!-- Admin Live Connected / Open App Devices List -->
+      <div id="adminListWrap" style="display:none; margin-top:14px;">
+        <div style="font-size:12px; font-weight:700; color:var(--accent-cyan); margin-bottom:4px;">📋 Network Devices (Connected & Open App)</div>
+        <div id="adminDeviceListEl"></div>
+      </div>
+    </div>
+
+    <!-- 2. Join Box -->
+    <div class="party-box" id="joinBox">
+      <h4 style="color:var(--accent-purple);">2. Join Party (Friend Mode)</h4>
+      <p style="font-size:11px; color:var(--text-muted); margin-top:4px;">Joiner ke saare controls lock rahenge. Disconnect hone par auto-reconnect hoga.</p>
+
       <div id="joinStatusText" style="font-size:12px; color:var(--accent-red); margin-top:8px;"></div>
-      <button class="party-btn btn-join" id="scanJoinBtn">📷 SCAN HOST QR TO JOIN</button>
+
+      <div id="joinMethodsWrap">
+        <!-- Auto-Detected Hosts -->
+        <div style="margin-top:10px;">
+          <div style="font-size:11px; font-weight:700; color:var(--accent-cyan);">📡 Auto-Detected Active Hosts:</div>
+          <div id="autoHostsListEl" style="margin-top:4px; font-size:11px; color:var(--text-muted);">Scanning Hotspot / Wi-Fi...</div>
+        </div>
+
+        <!-- QR Scan Button -->
+        <button class="party-btn btn-join" id="scanJoinBtn">📷 SCAN HOST QR CODE</button>
+
+        <!-- Manual IP Backup -->
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <input type="text" class="hk-input" id="manualIpInput" placeholder="Manual Host IP (e.g. 192.168.43.1)" style="margin-top:0; flex:1;" />
+          <button class="party-btn btn-host" id="manualJoinBtn" style="width:auto; padding:0 16px; margin-top:0;">JOIN</button>
+        </div>
+      </div>
+
       <button class="party-btn btn-stop" id="leavePartyBtn" style="display:none;">LEAVE PARTY</button>
     </div>
   </div>
@@ -288,8 +333,9 @@
     let allTracks = [], currentQueue = [], currentIndex = 0, currentPage = 0, trackCounter = 0;
     let currentFolderOpen = null, currentFolderTracks = [];
     let isPlaying = false, isShuffle = false, isRepeat = false, isSeeking = false;
-    let partyRole = 'none', joinHostUrl = '', joinPollTimer = null, hostCountTimer = null;
-    let currentMode = 'local', currentYtUrl = '';
+    let partyRole = 'none', joinHostIp = '', joinHostName = 'Host';
+    let joinPollTimer = null, hostUiTimer = null, discoveryTimer = null;
+    let currentMode = 'local', currentYtUrl = '', currentYtTitle = 'YouTube Online';
     let favourites = JSON.parse(localStorage.getItem('hk_favs') || '[]');
 
     const audio = document.getElementById('audioPlayer');
@@ -297,23 +343,36 @@
     const tabPills = document.querySelectorAll('.tab-pill');
     const seekSlider = document.getElementById('seekSlider');
     const miniPlayer = document.getElementById('miniPlayer');
+    const myNameInput = document.getElementById('myNameInput');
     const canvas = document.getElementById('analyzerCanvas');
     const ctx = canvas.getContext('2d');
     let audioCtx = null, mediaSrc = null, analyser = null, dataArray = null;
     let bassFilter = null, midFilter = null, trebleFilter = null, preampGain = null, limiter = null;
 
+    // Load & Sync User Name
+    const savedName = localStorage.getItem('hk_my_name') || 'HK User';
+    myNameInput.value = savedName;
+    function syncMyName() {
+      const n = myNameInput.value.trim() || 'HK User';
+      localStorage.setItem('hk_my_name', n);
+      if (window.HKBridge && window.HKBridge.setMyName) window.HKBridge.setMyName(n);
+      return n;
+    }
+    myNameInput.addEventListener('input', syncMyName);
+    setTimeout(syncMyName, 500);
+
     window.goToPage = function(idx) {
       currentPage = Math.max(0, Math.min(3, idx));
       pagesTrack.style.transform = `translateX(-${currentPage * 100}vw)`;
       tabPills.forEach((p, i) => p.classList.toggle('active', i === currentPage));
-      miniPlayer.classList.toggle('show', currentPage !== 0 && currentPage !== 3 && currentQueue.length > 0);
+      miniPlayer.classList.toggle('show', currentPage !== 0 && currentPage !== 3 && (currentQueue.length > 0 || currentMode === 'youtube'));
       if (window.HKBridge && window.HKBridge.setYouTubeVisible) {
         window.HKBridge.setYouTubeVisible(currentPage === 3, "");
       }
     };
     tabPills.forEach(p => p.onclick = () => window.goToPage(Number(p.dataset.page)));
 
-    // Swipe Left/Right for Tabs
+    // Swipe Left/Right
     let touchStartX = 0;
     document.getElementById('viewport').addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, { passive: true });
     document.getElementById('viewport').addEventListener('touchend', e => {
@@ -321,26 +380,39 @@
       if (Math.abs(dx) > 65) window.goToPage(dx < 0 ? currentPage + 1 : currentPage - 1);
     }, { passive: true });
 
-    // Swipe Up on Mini-Player
+    // Swipe Up Mini-Player
     let miniStartY = 0;
     miniPlayer.addEventListener('touchstart', e => { miniStartY = e.touches[0].clientY; }, { passive: true });
     miniPlayer.addEventListener('touchend', e => { if (miniStartY - e.changedTouches[0].clientY > 30) window.goToPage(0); }, { passive: true });
     document.getElementById('miniTapArea').onclick = () => window.goToPage(0);
 
-    // Direct YouTube URL Catch
-    window.onYtBrowserUrl = url => {
-      if (partyRole === 'join') return;
-      audio.pause(); isPlaying = true; currentMode = 'youtube'; currentYtUrl = url; trackCounter++;
-      pushHostState();
+    // YouTube Track Catch -> Syncs Player Screen + Notification Bar + Party Clients
+    window.onYtTrackInfo = (title, url) => {
+      if (partyRole === 'join') return; // Strict Admin-Only Lock
+      audio.pause();
+      currentMode = 'youtube';
+      currentYtUrl = url;
+      currentYtTitle = title || 'YouTube Online';
+      isPlaying = true;
+      trackCounter++;
+
+      document.getElementById('playlistTag').textContent = 'YOUTUBE ONLINE • LIVE';
+      document.getElementById('npTitle').textContent = currentYtTitle;
+      document.getElementById('miniTitle').textContent = currentYtTitle;
+      document.getElementById('npArtist').textContent = 'YouTube • Online Audio';
+      syncPlayButtons();
+      notifyNative();
     };
 
     // Overlays
     const openOv = id => {
       if (window.HKBridge && window.HKBridge.setYouTubeVisible) window.HKBridge.setYouTubeVisible(false, "");
       document.getElementById(id).classList.add('open');
+      if (id === 'partyOverlay') startDiscoveryPoll();
     };
     const closeOv = id => {
       document.getElementById(id).classList.remove('open');
+      if (id === 'partyOverlay') stopDiscoveryPoll();
       if (currentPage === 3 && window.HKBridge && window.HKBridge.setYouTubeVisible) window.HKBridge.setYouTubeVisible(true, "");
     };
     document.getElementById('menuBtn').onclick = () => { document.getElementById('favCountSub').textContent = `${favourites.length} favourite songs`; openOv('menuOverlay'); };
@@ -360,14 +432,27 @@
     function pushHostState() {
       if (!window.HKBridge || !window.HKBridge.syncHostState) return;
       const t = currentQueue[currentIndex];
-      const state = { mode: currentMode, playing: isPlaying, pos: audio.currentTime || 0, trackId: trackCounter, title: t ? t.title : 'HK Music', artist: t ? t.artist : 'Ready', ytUrl: currentYtUrl };
+      const state = {
+        mode: currentMode,
+        playing: isPlaying,
+        pos: audio.currentTime || 0,
+        trackId: trackCounter,
+        title: currentMode === 'youtube' ? currentYtTitle : (t ? t.title : 'HK Music'),
+        artist: currentMode === 'youtube' ? 'YouTube • Online' : (t ? t.artist : 'Ready'),
+        ytUrl: currentYtUrl,
+        ytTitle: currentYtTitle
+      };
       window.HKBridge.syncHostState(t ? t.uri : '', t ? t.mime : 'audio/mpeg', JSON.stringify(state));
     }
 
     function notifyNative() {
       if (window.HKBridge && window.HKBridge.updateNotification) {
-        const t = currentQueue[currentIndex];
-        window.HKBridge.updateNotification(t ? t.title : "HK Music", t ? t.artist : "Ready", isPlaying);
+        if (currentMode === 'youtube') {
+          window.HKBridge.updateNotification(currentYtTitle, 'YouTube • Online', isPlaying);
+        } else {
+          const t = currentQueue[currentIndex];
+          window.HKBridge.updateNotification(t ? t.title : "HK Music", t ? t.artist : "Ready", isPlaying);
+        }
       }
       pushHostState();
     }
@@ -402,10 +487,13 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const barCount = 8, barW = 5, gap = 7;
       const startX = (canvas.width - (barCount * barW + (barCount - 1) * gap)) / 2;
-      if (analyser && isPlaying && dataArray) analyser.getByteFrequencyData(dataArray);
+      if (analyser && isPlaying && dataArray && currentMode === 'local') analyser.getByteFrequencyData(dataArray);
       for (let i = 0; i < barCount; i++) {
         let h = 12;
-        if (analyser && isPlaying && dataArray) h = Math.max(10, (dataArray[i * 2] / 255) * 62);
+        if (isPlaying) {
+          if (currentMode === 'local' && analyser && dataArray) h = Math.max(10, (dataArray[i * 2] / 255) * 62);
+          else if (currentMode === 'youtube') h = 14 + Math.abs(Math.sin(Date.now() / 220 + i)) * 36;
+        }
         const x = startX + i * (barW + gap), y = (canvas.height - h) / 2;
         const grad = ctx.createLinearGradient(0, y, 0, y + h);
         grad.addColorStop(0, '#00e5ff'); grad.addColorStop(1, '#a855f7');
@@ -425,12 +513,12 @@
       document.getElementById('playlistTag').textContent = `AUTO DETECTED • ${allTracks.length} SONGS`;
       document.getElementById('allCount').textContent = `${allTracks.length} songs`;
       renderAllList(); renderFolders();
-      if (currentQueue.length > 0) loadTrack(0, false);
+      if (currentQueue.length > 0 && partyRole !== 'join') loadTrack(0, false);
     };
 
     function renderAllList() {
       const el = document.getElementById('allListEl'); el.innerHTML = '';
-      const activeUri = currentQueue[currentIndex] ? currentQueue[currentIndex].uri : '';
+      const activeUri = (currentMode === 'local' && currentQueue[currentIndex]) ? currentQueue[currentIndex].uri : '';
       allTracks.forEach((t, i) => {
         const isNow = t.uri === activeUri;
         const div = document.createElement('div');
@@ -459,7 +547,7 @@
     function openFolder(name, tracks) {
       currentFolderOpen = name; currentFolderTracks = tracks;
       const el = document.getElementById('folderListEl');
-      const activeUri = currentQueue[currentIndex] ? currentQueue[currentIndex].uri : '';
+      const activeUri = (currentMode === 'local' && currentQueue[currentIndex]) ? currentQueue[currentIndex].uri : '';
       document.getElementById('backFoldersBtn').style.display = 'inline-block';
       document.getElementById('folderTitle').textContent = name;
       document.getElementById('folderCount').textContent = `${tracks.length} songs`; el.innerHTML = '';
@@ -474,12 +562,13 @@
     }
     document.getElementById('backFoldersBtn').onclick = renderFolders;
 
-    // Favourite Logic
+    // Favourite
     function updateFavBtn() {
       const t = currentQueue[currentIndex];
       document.getElementById('favBtn').classList.toggle('fav-active', !!(t && favourites.some(f => f.uri === t.uri)));
     }
     document.getElementById('favBtn').onclick = () => {
+      if (partyRole === 'join' || currentMode !== 'local') return;
       const t = currentQueue[currentIndex]; if (!t) return;
       const idx = favourites.findIndex(f => f.uri === t.uri);
       if (idx >= 0) favourites.splice(idx, 1); else favourites.push(t);
@@ -504,11 +593,15 @@
     }
 
     function loadTrack(idx, autoPlay) {
-      if (!currentQueue.length) return;
+      if (partyRole === 'join' || !currentQueue.length) return;
+      if (currentMode === 'youtube' && window.HKBridge && window.HKBridge.controlYouTube) {
+        window.HKBridge.controlYouTube('pause');
+      }
       currentMode = 'local';
       currentIndex = (idx + currentQueue.length) % currentQueue.length;
       trackCounter++;
       const t = currentQueue[currentIndex];
+      document.getElementById('playlistTag').textContent = `AUTO DETECTED • ${allTracks.length} SONGS`;
       document.getElementById('npTitle').textContent = t.title;
       document.getElementById('miniTitle').textContent = t.title;
       document.getElementById('npArtist').textContent = `${t.folder || 'Music'} • ${t.artist}`;
@@ -528,7 +621,14 @@
     window.hkPrev = () => { if (partyRole !== 'join') loadTrack(currentIndex - 1, true); };
     window.hkNext = () => { if (partyRole !== 'join') loadTrack(isShuffle ? Math.floor(Math.random()*currentQueue.length) : currentIndex + 1, true); };
     window.hkToggle = () => {
-      if (partyRole === 'join' || !currentQueue.length) return;
+      if (partyRole === 'join') return; // Strict Admin-Only Lock
+      if (currentMode === 'youtube') {
+        isPlaying = !isPlaying; syncPlayButtons();
+        if (window.HKBridge && window.HKBridge.controlYouTube) window.HKBridge.controlYouTube('toggle');
+        notifyNative();
+        return;
+      }
+      if (!currentQueue.length) return;
       isPlaying = !isPlaying; syncPlayButtons();
       if (isPlaying) { initAudioContext(); audio.play().catch(() => {}); } else audio.pause();
       notifyNative(); refreshActiveHighlights();
@@ -537,8 +637,8 @@
     document.getElementById('miniPlayBtn').onclick = window.hkToggle;
     document.getElementById('prevBtn').onclick = window.hkPrev;
     document.getElementById('nextBtn').onclick = window.hkNext;
-    document.getElementById('shuffleBtn').onclick = function() { isShuffle = !isShuffle; this.classList.toggle('active', isShuffle); };
-    document.getElementById('repeatBtn').onclick = function() { isRepeat = !isRepeat; this.classList.toggle('active', isRepeat); };
+    document.getElementById('shuffleBtn').onclick = function() { if (partyRole !== 'join') { isShuffle = !isShuffle; this.classList.toggle('active', isShuffle); } };
+    document.getElementById('repeatBtn').onclick = function() { if (partyRole !== 'join') { isRepeat = !isRepeat; this.classList.toggle('active', isRepeat); } };
 
     seekSlider.addEventListener('input', () => {
       if (partyRole === 'join' || !audio.duration) return;
@@ -566,132 +666,257 @@
       else loadTrack(currentIndex + 1, true);
     };
 
+    // Auto-Discovery & Admin Live List Polling
+    function startDiscoveryPoll() {
+      stopDiscoveryPoll();
+      updateDiscoveryUi();
+      discoveryTimer = setInterval(updateDiscoveryUi, 2000);
+    }
+    function stopDiscoveryPoll() { clearInterval(discoveryTimer); }
+
+    function updateDiscoveryUi() {
+      // 1. Update Auto-Detected Hosts for Joiners
+      if (partyRole === 'none' && window.HKBridge && window.HKBridge.getDiscoveredHosts) {
+        try {
+          const hosts = JSON.parse(window.HKBridge.getDiscoveredHosts());
+          const el = document.getElementById('autoHostsListEl');
+          if (!hosts.length) {
+            el.innerHTML = 'Koi active Host nahi mila (Hotspot/Wi-Fi check karein)...';
+          } else {
+            el.innerHTML = '';
+            hosts.forEach(h => {
+              const row = document.createElement('div');
+              row.className = 'device-row';
+              row.innerHTML = `<div><div class="dev-name">🎧 ${h.name}</div><div class="dev-ip">${h.ip}</div></div><button class="badge badge-tap">CONNECT</button>`;
+              row.querySelector('button').onclick = () => verifyAndJoinHost(h.ip);
+              el.appendChild(row);
+            });
+          }
+        } catch (e) {}
+      }
+
+      // 2. Update Admin Device List for Host
+      if (partyRole === 'host' && window.HKBridge && window.HKBridge.getAdminDeviceList) {
+        try {
+          const devs = JSON.parse(window.HKBridge.getAdminDeviceList());
+          const el = document.getElementById('adminDeviceListEl');
+          if (!devs.length) {
+            el.innerHTML = '<div style="font-size:11px; color:var(--text-muted); margin-top:6px;">Waiting for friends to open HK Music...</div>';
+          } else {
+            el.innerHTML = '';
+            devs.forEach(d => {
+              const row = document.createElement('div');
+              row.className = 'device-row';
+              row.innerHTML = `<div><div class="dev-name">${d.name}</div><div class="dev-ip">${d.ip}</div></div><span class="badge ${d.connected ? 'badge-on' : 'badge-wait'}">${d.connected ? 'CONNECTED' : 'OPEN / NOT CONNECTED'}</span>`;
+              el.appendChild(row);
+            });
+          }
+        } catch (e) {}
+      }
+    }
+
     // Host Start / Stop
     document.getElementById('startHostBtn').onclick = () => {
+      syncMyName();
       partyRole = 'host';
       if (window.HKBridge && window.HKBridge.setHostActive) window.HKBridge.setHostActive(true);
       const ip = (window.HKBridge && window.HKBridge.getHostIp) ? window.HKBridge.getHostIp() : '192.168.43.1';
-      document.getElementById('hostIpText').textContent = `HOST ACTIVE: ${ip}`;
+      document.getElementById('hostIpText').textContent = `ADMIN HOST: ${syncMyName()} (${ip})`;
       const qr = document.getElementById('qrImg');
       qr.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent('HK_HOST:' + ip)}`;
       qr.style.display = 'block';
       document.getElementById('startHostBtn').style.display = 'none';
       document.getElementById('stopHostBtn').style.display = 'block';
+      document.getElementById('joinBox').style.display = 'none';
+      document.getElementById('adminListWrap').style.display = 'block';
       document.getElementById('partyBanner').style.display = 'block';
+      document.getElementById('partyBanner').classList.remove('reconnecting');
       pushHostState();
-      hostCountTimer = setInterval(() => {
+      hostUiTimer = setInterval(() => {
         const c = (window.HKBridge && window.HKBridge.getConnectedCount) ? window.HKBridge.getConnectedCount() : 0;
-        document.getElementById('partyBanner').textContent = `HOST (${ip}) • ${c} DEVICES`;
+        document.getElementById('partyBanner').textContent = `ADMIN (${syncMyName()}) • ${c} CONNECTED`;
       }, 2000);
     };
 
     document.getElementById('stopHostBtn').onclick = () => {
       partyRole = 'none';
-      clearInterval(hostCountTimer);
+      clearInterval(hostUiTimer);
       if (window.HKBridge && window.HKBridge.setHostActive) window.HKBridge.setHostActive(false);
       document.getElementById('qrImg').style.display = 'none';
       document.getElementById('hostIpText').textContent = '';
       document.getElementById('startHostBtn').style.display = 'block';
       document.getElementById('stopHostBtn').style.display = 'none';
+      document.getElementById('joinBox').style.display = 'block';
+      document.getElementById('adminListWrap').style.display = 'none';
       document.getElementById('partyBanner').style.display = 'none';
     };
 
-    // Only QR Scan Join + Strict Host Verification
+    // Join Methods (QR Scan, Manual IP, Auto-Detect)
     document.getElementById('scanJoinBtn').onclick = () => {
       document.getElementById('joinStatusText').textContent = '';
-      if (window.HKBridge && window.HKBridge.scanHostQr) {
-        window.HKBridge.scanHostQr();
-      } else {
-        alert('QR Scanner sirf HK Music APK mein kaam karta hai.');
-      }
+      if (window.HKBridge && window.HKBridge.scanHostQr) window.HKBridge.scanHostQr();
     };
-
-    let lastSyncedTrackId = -1;
-    window.onQrScanned = async function(rawQr) {
+    document.getElementById('manualJoinBtn').onclick = () => {
+      const ip = document.getElementById('manualIpInput').value.trim();
+      if (!ip) { document.getElementById('joinStatusText').textContent = '❌ Valid Host IP daalein.'; return; }
+      verifyAndJoinHost(ip);
+    };
+    window.onQrScanned = rawQr => {
       const statusEl = document.getElementById('joinStatusText');
       if (!rawQr || !rawQr.startsWith('HK_HOST:')) {
         statusEl.style.color = 'var(--accent-red)';
-        statusEl.textContent = '❌ Galat QR Code! Sirf HK Music Host ka QR scan karein.';
+        statusEl.textContent = '❌ Galat QR! Sirf HK Music Host ka QR scan karein.';
         return;
       }
-      const ip = rawQr.replace('HK_HOST:', '').trim();
+      verifyAndJoinHost(rawQr.replace('HK_HOST:', '').trim());
+    };
+
+    let lastSyncedTrackId = -1;
+    let lastYtPlaying = false;
+
+    async function verifyAndJoinHost(ip) {
+      const myName = syncMyName();
+      const statusEl = document.getElementById('joinStatusText');
       statusEl.style.color = 'var(--accent-cyan)';
       statusEl.textContent = `⏳ Host (${ip}) verify ho raha hai...`;
 
       try {
         const ctrl = new AbortController();
         const tId = setTimeout(() => ctrl.abort(), 3000);
-        const res = await fetch(`http://${ip}:8080/state`, { signal: ctrl.signal });
+        const res = await fetch(`http://${ip}:8080/state?name=${encodeURIComponent(myName)}`, { signal: ctrl.signal });
         clearTimeout(tId);
         const st = await res.json();
 
         if (st.app !== 'HK_MUSIC_HOST' || st.hostActive !== true) {
           statusEl.style.color = 'var(--accent-red)';
-          statusEl.textContent = '❌ Host active nahi hai! Pehle Host ke phone mein START HOST karein.';
+          statusEl.textContent = '❌ Host active nahi hai! Pehle Admin ko START HOST karne bolein.';
           return;
         }
 
+        // Verified Active Host -> Enter Strict Joiner Mode
         partyRole = 'join';
-        joinHostUrl = `http://${ip}:8080`;
+        joinHostIp = ip;
+        joinHostName = st.hostName || ip;
+        if (window.HKBridge && window.HKBridge.setPartyRole) window.HKBridge.setPartyRole('join');
+
         statusEl.textContent = '';
         document.getElementById('controlsWrap').classList.add('controls-locked');
-        document.getElementById('scanJoinBtn').style.display = 'none';
+        document.getElementById('miniPlayBtn').classList.add('controls-locked');
+        document.getElementById('hostBox').style.display = 'none'; // Joiner cannot Host or Add Devices
+        document.getElementById('joinMethodsWrap').style.display = 'none';
         document.getElementById('leavePartyBtn').style.display = 'block';
-        document.getElementById('partyBanner').style.display = 'block';
-        document.getElementById('partyBanner').textContent = `JOINED HOST (${ip}) • CONTROLS LOCKED`;
+        const banner = document.getElementById('partyBanner');
+        banner.style.display = 'block';
+        banner.classList.remove('reconnecting');
+        banner.textContent = `CONNECTED TO ${joinHostName} • LOCKED`;
         closeOv('partyOverlay');
         window.goToPage(0);
 
-        joinPollTimer = setInterval(async () => {
-          try {
-            const r = await fetch(`${joinHostUrl}/state`);
-            const s = await r.json();
-            if (!s.hostActive) {
-              document.getElementById('leavePartyBtn').click();
-              alert('Host ne party band kar di hai.');
-              return;
-            }
-            if (s.mode === 'youtube' && s.ytUrl) {
-              audio.pause();
-              if (s.trackId !== lastSyncedTrackId) {
-                lastSyncedTrackId = s.trackId;
-                if (window.HKBridge && window.HKBridge.setYouTubeVisible) window.HKBridge.setYouTubeVisible(true, s.ytUrl);
-              }
-            } else {
-              document.getElementById('npTitle').textContent = s.title || 'Host Audio';
-              document.getElementById('npArtist').textContent = `HOST SYNC • ${s.artist || ''}`;
-              if (s.trackId !== lastSyncedTrackId) {
-                lastSyncedTrackId = s.trackId;
-                audio.src = `${joinHostUrl}/audio?id=${s.trackId}`;
-                audio.load();
-              }
-              if (s.playing) {
-                if (Math.abs(audio.currentTime - s.pos) > 0.6) audio.currentTime = s.pos;
-                if (audio.paused) { initAudioContext(); audio.play().catch(() => {}); }
-                isPlaying = true;
-              } else {
-                if (!audio.paused) audio.pause();
-                isPlaying = false;
-              }
-              syncPlayButtons();
-            }
-          } catch (e) {}
-        }, 1000);
+        startJoinerSyncLoop();
       } catch (e) {
         statusEl.style.color = 'var(--accent-red)';
         statusEl.textContent = '❌ Host nahi mila! Check karein ki aap Host ke Hotspot/Wi-Fi se connected hain.';
       }
-    };
+    }
+
+    function startJoinerSyncLoop() {
+      clearInterval(joinPollTimer);
+      joinPollTimer = setInterval(async () => {
+        if (partyRole !== 'join') return;
+        const myName = syncMyName();
+        const banner = document.getElementById('partyBanner');
+        try {
+          const ctrl = new AbortController();
+          const tId = setTimeout(() => ctrl.abort(), 2500);
+          const r = await fetch(`http://${joinHostIp}:8080/state?name=${encodeURIComponent(myName)}`, { signal: ctrl.signal });
+          clearTimeout(tId);
+          const s = await r.json();
+
+          if (!s.hostActive) {
+            document.getElementById('leavePartyBtn').click();
+            alert('Admin ne party band kar di hai.');
+            return;
+          }
+
+          // Connected / Auto-Reconnected!
+          banner.classList.remove('reconnecting');
+          banner.textContent = `CONNECTED TO ${s.hostName || joinHostName} • LOCKED`;
+
+          if (s.mode === 'youtube' && s.ytUrl) {
+            audio.pause();
+            currentMode = 'youtube';
+            currentYtTitle = s.ytTitle || s.title || 'YouTube Online';
+            document.getElementById('playlistTag').textContent = 'HOST YOUTUBE SYNC';
+            document.getElementById('npTitle').textContent = currentYtTitle;
+            document.getElementById('miniTitle').textContent = currentYtTitle;
+            document.getElementById('npArtist').textContent = `ADMIN: ${s.hostName || joinHostName}`;
+            isPlaying = !!s.playing;
+            syncPlayButtons();
+
+            if (s.trackId !== lastSyncedTrackId) {
+              lastSyncedTrackId = s.trackId;
+              lastYtPlaying = isPlaying;
+              if (window.HKBridge && window.HKBridge.setYouTubeVisible) window.HKBridge.setYouTubeVisible(true, s.ytUrl);
+              if (window.HKBridge && window.HKBridge.updateNotification) window.HKBridge.updateNotification(currentYtTitle, 'Host YouTube Sync', isPlaying);
+            } else if (lastYtPlaying !== isPlaying) {
+              lastYtPlaying = isPlaying;
+              if (window.HKBridge && window.HKBridge.controlYouTube) window.HKBridge.controlYouTube(isPlaying ? 'play' : 'pause');
+              if (window.HKBridge && window.HKBridge.updateNotification) window.HKBridge.updateNotification(currentYtTitle, 'Host YouTube Sync', isPlaying);
+            }
+          } else {
+            if (currentMode === 'youtube' && window.HKBridge) {
+              if (window.HKBridge.controlYouTube) window.HKBridge.controlYouTube('pause');
+              if (window.HKBridge.setYouTubeVisible) window.HKBridge.setYouTubeVisible(false, "");
+            }
+            currentMode = 'local';
+            document.getElementById('playlistTag').textContent = 'HOST AUDIO SYNC';
+            document.getElementById('npTitle').textContent = s.title || 'Host Audio';
+            document.getElementById('miniTitle').textContent = s.title || 'Host Audio';
+            document.getElementById('npArtist').textContent = `ADMIN: ${s.hostName || joinHostName}`;
+
+            if (s.trackId !== lastSyncedTrackId) {
+              lastSyncedTrackId = s.trackId;
+              audio.src = `http://${joinHostIp}:8080/audio?id=${s.trackId}`;
+              audio.load();
+            }
+            if (s.playing) {
+              if (Math.abs(audio.currentTime - s.pos) > 0.7) audio.currentTime = s.pos;
+              if (audio.paused) { initAudioContext(); audio.play().catch(() => {}); }
+              isPlaying = true;
+            } else {
+              if (!audio.paused) audio.pause();
+              isPlaying = false;
+            }
+            syncPlayButtons();
+            if (window.HKBridge && window.HKBridge.updateNotification) {
+              window.HKBridge.updateNotification(s.title || 'Host Audio', 'Host Sync', isPlaying);
+            }
+          }
+        } catch (e) {
+          // Network dropped -> Auto-Reconnect Mode (Do NOT leave party!)
+          banner.classList.add('reconnecting');
+          banner.textContent = `🔄 RECONNECTING TO ${joinHostName}...`;
+          if (!audio.paused) audio.pause();
+        }
+      }, 1200);
+    }
 
     document.getElementById('leavePartyBtn').onclick = () => {
       partyRole = 'none';
+      joinHostIp = '';
       clearInterval(joinPollTimer);
       lastSyncedTrackId = -1;
+      if (window.HKBridge && window.HKBridge.setPartyRole) window.HKBridge.setPartyRole('idle');
+      if (window.HKBridge && window.HKBridge.controlYouTube) window.HKBridge.controlYouTube('pause');
       document.getElementById('controlsWrap').classList.remove('controls-locked');
-      document.getElementById('scanJoinBtn').style.display = 'block';
+      document.getElementById('miniPlayBtn').classList.remove('controls-locked');
+      document.getElementById('hostBox').style.display = 'block';
+      document.getElementById('joinMethodsWrap').style.display = 'block';
       document.getElementById('leavePartyBtn').style.display = 'none';
       document.getElementById('partyBanner').style.display = 'none';
       audio.pause();
+      isPlaying = false;
+      syncPlayButtons();
     };
 
     // EQ
