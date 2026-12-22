@@ -287,7 +287,6 @@ public class MainActivity extends Activity {
 
     private void startLiveAudioCapture(MediaProjection projection) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            Toast.makeText(this, "Live Speaker Share requires Android 10+", Toast.LENGTH_SHORT).show();
             return;
         }
         stopLiveAudioCapture();
@@ -355,6 +354,11 @@ public class MainActivity extends Activity {
 
     public class AndroidBridge {
         @JavascriptInterface
+        public boolean isUdpLiveSupported() {
+            return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
+        }
+
+        @JavascriptInterface
         public boolean isHotspotOn() {
             return checkHotspotEnabled();
         }
@@ -381,7 +385,7 @@ public class MainActivity extends Activity {
         public void startLiveAudioShare() {
             runOnUiThread(() -> {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                    Toast.makeText(MainActivity.this, "Android 10+ required for live audio share", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "Hybrid MP3 Sync Mode Active (Android 8/9)", Toast.LENGTH_SHORT).show();
                     return;
                 }
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
