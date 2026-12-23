@@ -354,6 +354,16 @@ public class MainActivity extends Activity {
 
     public class AndroidBridge {
         @JavascriptInterface
+        public void exitApp() {
+            runOnUiThread(() -> finish());
+        }
+
+        @JavascriptInterface
+        public void showToast(String msg) {
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show());
+        }
+
+        @JavascriptInterface
         public boolean isUdpLiveSupported() {
             return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
         }
@@ -385,7 +395,7 @@ public class MainActivity extends Activity {
         public void startLiveAudioShare() {
             runOnUiThread(() -> {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                    Toast.makeText(MainActivity.this, "Hybrid MP3 Sync Mode Active (Android 8/9)", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "Hybrid MP3 Sync Mode Active (Android 7/8/9)", Toast.LENGTH_SHORT).show();
                     return;
                 }
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -659,13 +669,8 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (ytWebView.getVisibility() == View.VISIBLE && ytWebView.canGoBack()) {
             ytWebView.goBack();
-        } else if (ytWebView.getVisibility() == View.VISIBLE) {
-            ytWebView.setVisibility(View.GONE);
-            webView.evaluateJavascript("if(window.goToPage)window.goToPage(0);", null);
-        } else if (webView.canGoBack()) {
-            webView.goBack();
         } else {
-            super.onBackPressed();
+            webView.evaluateJavascript("if(window.handleBackPress){window.handleBackPress();}", null);
         }
     }
 }
