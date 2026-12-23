@@ -16,10 +16,11 @@
     --accent: #ff3b5c;
     --accent2: #ff6b35;
     --eq-rose: #d88b8b;
-    --eq-rose-dim: rgba(216, 139, 139, 0.25);
     --cyan: #00e5ff;
     --green: #00e676;
+    --red-off: #e53935;
     --purple: #b388ff;
+    --dial-color: #00e676;
     --dial-grad: radial-gradient(circle at 35% 30%, #232938, #12151d);
     --dial-border: #262d3d;
   }
@@ -33,7 +34,6 @@
     --text: #1c2230;
     --muted: #64748b;
     --eq-rose: #e05a6d;
-    --eq-rose-dim: rgba(224, 90, 109, 0.2);
     --cyan: #0284c7;
     --purple: #7c3aed;
     --dial-grad: radial-gradient(circle at 35% 30%, #f1f5fb, #d6deec);
@@ -74,14 +74,9 @@
 
   /* Top Bar (64px) */
   .topbar {
-    height: 64px;
-    padding: 0 14px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: var(--bg);
-    flex-shrink: 0;
-    z-index: 10;
+    height: 64px; padding: 0 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--bg); flex-shrink: 0; z-index: 10;
   }
   .brand-wrap { display: flex; align-items: center; gap: 10px; }
   .brand { font-size: 17px; font-weight: 800; letter-spacing: 0.6px; }
@@ -122,20 +117,33 @@
   }
 
   /* Pages Container */
-  .pages { flex: 1; overflow-y: auto; padding: 10px 16px 20px; }
+  .pages { flex: 1; overflow-y: auto; padding: 10px 16px 16px; display: flex; flex-direction: column; }
   .page { display: none; }
   .page.active { display: block; }
+  #page0.active {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding-bottom: 14px;
+  }
 
-  /* Player Dial */
-  .dial-section { display: flex; flex-direction: column; align-items: center; margin: 8px 0 20px; }
+  /* Reactive Player Dial with 7 Themes */
+  .dial-section {
+    display: flex; flex-direction: column; align-items: center;
+    margin-bottom: 24px;
+  }
   .dial-outer {
-    width: 220px; height: 220px; border-radius: 50%; padding: 12px;
+    width: 230px; height: 230px; border-radius: 50%; padding: 12px;
     background: var(--surface);
     box-shadow: 12px 12px 26px var(--shadow-dark), -12px -12px 26px var(--shadow-light);
     display: flex; align-items: center; justify-content: center;
+    cursor: pointer; position: relative;
+    transition: box-shadow 0.25s ease, transform 0.15s ease;
   }
+  .dial-outer:active { transform: scale(0.97); }
   .dial-outer.playing {
-    box-shadow: 12px 12px 26px var(--shadow-dark), -12px -12px 26px var(--shadow-light), 0 0 24px rgba(255, 59, 92, 0.28);
+    box-shadow: 12px 12px 26px var(--shadow-dark), -12px -12px 26px var(--shadow-light), 0 0 28px var(--dial-color);
   }
   .dial-inner {
     width: 100%; height: 100%; border-radius: 50%;
@@ -143,25 +151,64 @@
     box-shadow: inset 6px 6px 14px var(--shadow-dark), inset -6px -6px 14px var(--shadow-light);
     overflow: hidden; display: flex; align-items: center; justify-content: center;
     border: 2px solid var(--dial-border);
+    position: relative;
+    transition: border-color 0.25s ease;
   }
-  .dial-outer.playing .dial-inner { border-color: rgba(255, 59, 92, 0.65); }
-  .dial-inner img { width: 100%; height: 100%; object-fit: cover; display: none; }
-  .fallback-icon { font-size: 60px; color: var(--cyan); text-shadow: 0 0 16px rgba(0, 229, 255, 0.35); }
+  .dial-outer.playing .dial-inner { border-color: var(--dial-color); }
+  .dial-inner img { width: 100%; height: 100%; object-fit: cover; display: none; position: relative; z-index: 3; }
+
+  #hackerCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: none; z-index: 1; border-radius: 50%;
+  }
+
+  /* Theme Rings inside Dial */
+  .dial-ring {
+    position: absolute; inset: 14px; border-radius: 50%;
+    border: 2px dashed var(--dial-color); opacity: 0.25; z-index: 1;
+    pointer-events: none; display: none;
+  }
+  .dial-outer.playing .dial-ring { animation: spinSlow 8s linear infinite; opacity: 0.65; }
+  @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  .fallback-icon {
+    position: relative; z-index: 2;
+    font-size: 64px;
+    color: var(--dial-color);
+    text-shadow: 0 0 18px var(--dial-color);
+    transition: color 0.3s ease, text-shadow 0.3s ease;
+  }
+  @keyframes musicBeat {
+    0%   { transform: scale(1) rotate(0deg); filter: drop-shadow(0 0 8px var(--dial-color)); }
+    25%  { transform: scale(1.15) rotate(-4deg); filter: drop-shadow(0 0 22px var(--dial-color)); }
+    50%  { transform: scale(1.03) rotate(3deg); filter: drop-shadow(0 0 12px var(--dial-color)); }
+    75%  { transform: scale(1.18) rotate(-2deg); filter: drop-shadow(0 0 26px var(--dial-color)); }
+    100% { transform: scale(1) rotate(0deg); filter: drop-shadow(0 0 8px var(--dial-color)); }
+  }
+  .dial-outer.playing .fallback-icon { animation: musicBeat 1.1s ease-in-out infinite; }
+
+  .dial-theme-tag {
+    margin-top: 10px;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.8px;
+    color: var(--dial-color);
+    text-transform: uppercase;
+    opacity: 0.85;
+  }
 
   .track-title {
-    margin-top: 18px; font-size: 19px; font-weight: 800; text-align: center;
+    margin-top: 12px; font-size: 20px; font-weight: 800; text-align: center;
     max-width: 92%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .track-artist { margin-top: 5px; font-size: 13px; color: var(--muted); text-align: center; }
   .role-badge {
-    margin-top: 10px; font-size: 11px; font-weight: 800; letter-spacing: 0.5px;
-    padding: 5px 14px; border-radius: 20px; background: var(--inset-bg);
+    margin-top: 8px; font-size: 11px; font-weight: 800; letter-spacing: 0.5px;
+    padding: 4px 14px; border-radius: 20px; background: var(--inset-bg);
     box-shadow: inset 3px 3px 6px var(--shadow-dark), inset -3px -3px 6px var(--shadow-light);
     color: var(--cyan); display: none;
   }
 
   /* Seek Bar + Percentage */
-  .seek-wrap { margin: 18px 4px 12px; }
+  .seek-wrap { margin: 8px 4px 18px; }
   .seek-track {
     padding: 6px 10px; border-radius: 20px; background: var(--inset-bg);
     box-shadow: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
@@ -173,22 +220,24 @@
     margin-top: 8px; padding: 0 6px;
   }
   .song-pct {
-    color: var(--accent);
-    font-weight: 800;
-    font-size: 12px;
-    padding: 2px 10px;
-    border-radius: 12px;
-    background: var(--inset-bg);
+    color: var(--accent); font-weight: 800; font-size: 12px;
+    padding: 2px 10px; border-radius: 12px; background: var(--inset-bg);
     box-shadow: inset 2px 2px 5px var(--shadow-dark), inset -2px -2px 5px var(--shadow-light);
   }
 
-  /* Controls */
-  .controls { display: flex; align-items: center; justify-content: center; gap: 26px; margin: 20px 0 12px; }
-  .ctrl-btn { width: 58px; height: 58px; border-radius: 50%; font-size: 18px; display: flex; align-items: center; justify-content: center; }
+  /* Controls (Shifted Downward & Clean SVG Icons) */
+  .controls {
+    display: flex; align-items: center; justify-content: center;
+    gap: 28px; margin: 10px 0 8px;
+  }
+  .ctrl-btn {
+    width: 60px; height: 60px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+  }
   .ctrl-btn.play {
-    width: 76px; height: 76px; font-size: 26px; color: #fff;
+    width: 78px; height: 78px; color: #fff;
     background: linear-gradient(135deg, var(--accent), var(--accent2));
-    box-shadow: 6px 6px 16px var(--shadow-dark), -4px -4px 14px var(--shadow-light), 0 0 22px rgba(255, 59, 92, 0.4);
+    box-shadow: 6px 6px 16px var(--shadow-dark), -4px -4px 14px var(--shadow-light), 0 0 22px rgba(255, 59, 92, 0.42);
   }
   .controls.locked { opacity: 0.4; pointer-events: none; }
 
@@ -230,26 +279,16 @@
   .btn-grad.green { background: linear-gradient(135deg, #00c853, #00e676); color: #07130b; }
   .btn-small { padding: 7px 13px; border-radius: 12px; font-size: 11px; font-weight: 800; border: none; cursor: pointer; }
 
-  /* Songs & Folders */
+  /* Folders & Playlists */
   .search-row { display: flex; gap: 10px; margin-bottom: 12px; }
-  .folder-strip {
-    display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 12px;
-    scrollbar-width: none;
-  }
+  .folder-strip { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 12px; scrollbar-width: none; }
   .folder-strip::-webkit-scrollbar { display: none; }
   .folder-chip {
-    flex-shrink: 0;
-    padding: 8px 13px;
-    border-radius: 14px;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--muted);
-    cursor: pointer;
-    white-space: nowrap;
+    flex-shrink: 0; padding: 9px 14px; border-radius: 14px;
+    font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; white-space: nowrap;
   }
   .folder-chip.active {
-    color: var(--accent);
-    background: var(--inset-bg);
+    color: var(--accent); background: var(--inset-bg);
     box-shadow: inset 3px 3px 6px var(--shadow-dark), inset -3px -3px 6px var(--shadow-light);
   }
   .track-item {
@@ -271,27 +310,36 @@
   .dev-row { display: flex; align-items: center; justify-content: space-between; padding: 11px 12px; border-radius: 14px; margin-top: 10px; }
   .pill { font-size: 10px; font-weight: 800; padding: 4px 10px; border-radius: 20px; background: rgba(0, 230, 118, 0.14); color: var(--green); }
 
-  /* ================= PRO 10-BAND EQUALIZER UI ================= */
-  .eq-header-row {
-    display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
-  }
+  /* PRO 10-BAND EQUALIZER + STRICT RED OFF SWITCH */
+  .eq-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
   .eq-header-title { font-size: 15px; font-weight: 800; color: var(--text); }
 
-  /* Pill Toggle Switch */
+  /* OFF = RED, ON = GREEN */
   .pill-toggle {
-    width: 46px; height: 24px; border-radius: 20px;
-    background: #333a4a; position: relative; cursor: pointer;
-    transition: background 0.2s ease; border: none;
+    width: 48px; height: 25px; border-radius: 20px;
+    background: rgba(229, 57, 53, 0.35);
+    border: 1px solid var(--red-off);
+    position: relative; cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
   }
-  .pill-toggle.on { background: rgba(216, 139, 139, 0.45); }
   .pill-toggle::after {
-    content: ""; position: absolute; top: 3px; left: 3px;
-    width: 18px; height: 18px; border-radius: 50%;
-    background: #cbd5e1; transition: transform 0.2s ease, background 0.2s ease;
+    content: ""; position: absolute; top: 2px; left: 3px;
+    width: 19px; height: 19px; border-radius: 50%;
+    background: var(--red-off);
+    box-shadow: 0 0 8px rgba(229, 57, 53, 0.7);
+    transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+  }
+  .pill-toggle.on {
+    background: rgba(0, 230, 118, 0.28);
+    border-color: var(--green);
   }
   .pill-toggle.on::after {
-    transform: translateX(22px); background: var(--eq-rose);
+    transform: translateX(22px);
+    background: var(--green);
+    box-shadow: 0 0 8px rgba(0, 230, 118, 0.7);
   }
+
+  .eq-locked { opacity: 0.42; pointer-events: none; }
 
   .eq-db-row, .eq-freq-row {
     display: grid; grid-template-columns: repeat(10, 1fr);
@@ -299,14 +347,7 @@
   }
   .eq-db-row { margin-bottom: 6px; }
   .eq-freq-row { margin-top: 6px; margin-bottom: 14px; }
-
-  .eq-graph-box {
-    position: relative;
-    width: 100%;
-    height: 175px;
-    touch-action: none;
-    user-select: none;
-  }
+  .eq-graph-box { position: relative; width: 100%; height: 170px; touch-action: none; user-select: none; }
   .eq-graph-box svg { width: 100%; height: 100%; display: block; overflow: visible; }
 
   .preset-row {
@@ -320,26 +361,11 @@
     padding: 7px 12px; font-size: 13px; font-weight: 700; outline: none;
   }
 
-  /* 3 Circular Arc Knobs */
-  .knobs-grid {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px;
-  }
-  .knob-card {
-    border-radius: 18px; padding: 12px 6px;
-    display: flex; flex-direction: column; align-items: center; gap: 8px;
-  }
-  .knob-svg-wrap {
-    position: relative; width: 84px; height: 64px;
-    touch-action: none; cursor: pointer;
-  }
-  .knob-pct {
-    position: absolute; bottom: 4px; left: 0; right: 0;
-    text-align: center; font-size: 12px; font-weight: 800; color: var(--text);
-    pointer-events: none;
-  }
+  .knobs-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  .knob-card { border-radius: 18px; padding: 12px 6px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .knob-svg-wrap { position: relative; width: 84px; height: 64px; touch-action: none; cursor: pointer; }
+  .knob-pct { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 12px; font-weight: 800; color: var(--text); pointer-events: none; }
   .knob-label { font-size: 11px; font-weight: 700; color: var(--muted); }
-
-  /* Volume Bar */
   .vol-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 10px; }
   .vol-slider { accent-color: var(--eq-rose) !important; }
 </style>
@@ -354,18 +380,18 @@
     <button class="neu-btn icon-btn" onclick="closeDrawer()">✕</button>
   </div>
   <div class="drawer-item neu-out active" id="drw0" onclick="drawerGo(0)">🎵 <span>Now Playing</span></div>
-  <div class="drawer-item neu-out" id="drw1" onclick="drawerGo(1)">📂 <span>Folders & Songs</span></div>
-  <div class="drawer-item neu-out" id="drw2" onclick="drawerGo(2)">▶ <span>YouTube Live</span></div>
+  <div class="drawer-item neu-out" id="drw1" onclick="drawerGo(1)">📂 <span>Folder Playlists</span></div>
   <div class="drawer-item neu-out" id="drw3" onclick="drawerGo(3)">📡 <span>Live Speaker Share</span></div>
   <div class="drawer-item neu-out" id="drw4" onclick="drawerGo(4)">🎚 <span>10-Band Equalizer</span></div>
+  <div class="drawer-item neu-out" id="drw2" onclick="drawerGo(2)">▶ <span>YouTube Live</span></div>
   <div class="drawer-item neu-out" onclick="toggleTheme()">
     <span id="drawerThemeIcon">☀️</span> <span id="drawerThemeText">Light Mode</span>
   </div>
-  <div class="drawer-item neu-out" onclick="if(window.HKBridge)HKBridge.rescanAudio(); closeDrawer();">🔄 <span>Rescan Songs</span></div>
+  <div class="drawer-item neu-out" onclick="if(window.HKBridge)HKBridge.rescanAudio(); closeDrawer();">🔄 <span>Rescan Folders</span></div>
   <div class="drawer-item neu-out" onclick="if(window.HKBridge)HKBridge.openNotificationAccess(); closeDrawer();">🔔 <span>Notification Sync</span></div>
 </div>
 
-<!-- TOP BAR (Clean: Only Side Menu + Dark/Light Mode) -->
+<!-- TOP BAR -->
 <div class="topbar">
   <div class="brand-wrap">
     <button class="neu-btn icon-btn" onclick="openDrawer()" title="Menu">☰</button>
@@ -378,14 +404,17 @@
   <!-- PAGE 0: PLAYER -->
   <div id="page0" class="page active">
     <div class="dial-section">
-      <div class="dial-outer" id="playerDial">
-        <div class="dial-inner">
+      <div class="dial-outer" id="playerDial" onclick="cycleDialTheme()" title="Tap to change dial theme">
+        <div class="dial-inner" id="dialInner">
+          <canvas id="hackerCanvas" width="210" height="210"></canvas>
+          <div class="dial-ring" id="dialRing"></div>
           <img id="albumArtImg" alt="Art" onerror="this.style.display='none';document.getElementById('fallbackIcon').style.display='block';">
           <div class="fallback-icon" id="fallbackIcon">♪</div>
         </div>
       </div>
+      <div class="dial-theme-tag" id="dialThemeTag">HACKER MATRIX • TAP TO CHANGE</div>
       <div class="track-title" id="nowTitle">HK Music Pro v5.0</div>
-      <div class="track-artist" id="nowArtist">Select a song to play</div>
+      <div class="track-artist" id="nowArtist">Select a folder playlist to play</div>
       <div class="role-badge" id="roleBadge"></div>
     </div>
 
@@ -401,16 +430,22 @@
     </div>
 
     <div class="controls" id="playerControls">
-      <button class="neu-btn ctrl-btn" onclick="hkPrev()">⏮</button>
-      <button class="neu-btn ctrl-btn play" id="playBtn" onclick="hkToggle()">▶</button>
-      <button class="neu-btn ctrl-btn" onclick="hkNext()">⏭</button>
+      <button class="neu-btn ctrl-btn" onclick="hkPrev()" aria-label="Previous">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+      </button>
+      <button class="neu-btn ctrl-btn play" id="playBtn" onclick="hkToggle()" aria-label="Play/Pause">
+        <svg id="playSvg" width="28" height="28" viewBox="0 0 24 24" fill="#ffffff"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <button class="neu-btn ctrl-btn" onclick="hkNext()" aria-label="Next">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+      </button>
     </div>
   </div>
 
-  <!-- PAGE 1: FOLDERS & SONGS -->
+  <!-- PAGE 1: FOLDER PLAYLISTS -->
   <div id="page1" class="page">
     <div class="search-row">
-      <input class="input-box neu-in" id="searchInput" placeholder="Search songs or folders..." oninput="renderTrackList()">
+      <input class="input-box neu-in" id="searchInput" placeholder="Search in selected folder..." oninput="renderTrackList()">
       <button class="neu-btn btn-small" style="color:var(--cyan);" onclick="if(window.HKBridge)HKBridge.rescanAudio()">Scan</button>
     </div>
     <div class="folder-strip" id="folderStrip"></div>
@@ -472,42 +507,43 @@
         <button class="pill-toggle on" id="eqMasterToggle" onclick="toggleMasterEq()"></button>
       </div>
 
-      <div class="eq-db-row" id="eqDbRow"></div>
-      <div class="eq-graph-box" id="eqGraphBox">
-        <svg id="eqSvg" viewBox="0 0 300 175" preserveAspectRatio="none"></svg>
-      </div>
-      <div class="eq-freq-row">
-        <span>31</span><span>62</span><span>125</span><span>250</span><span>500</span>
-        <span>1k</span><span>2k</span><span>4k</span><span>8k</span><span>16k</span>
-      </div>
+      <div id="eqMainArea">
+        <div class="eq-db-row" id="eqDbRow"></div>
+        <div class="eq-graph-box" id="eqGraphBox">
+          <svg id="eqSvg" viewBox="0 0 300 170" preserveAspectRatio="none"></svg>
+        </div>
+        <div class="eq-freq-row">
+          <span>31</span><span>62</span><span>125</span><span>250</span><span>500</span>
+          <span>1k</span><span>2k</span><span>4k</span><span>8k</span><span>16k</span>
+        </div>
 
-      <div class="preset-row">
-        <span class="preset-label">Presets</span>
-        <select class="preset-select" id="presetSelect" onchange="applyPreset(this.value)">
-          <option value="Custom">Custom</option>
-          <option value="Flat">Flat</option>
-          <option value="Classical">Classical</option>
-          <option value="Dance">Dance</option>
-          <option value="Folk">Folk</option>
-          <option value="Heavy Metal">Heavy Metal</option>
-          <option value="Hip Hop">Hip Hop</option>
-          <option value="Jazz">Jazz</option>
-          <option value="Pop">Pop</option>
-          <option value="Rock">Rock</option>
-          <option value="Acoustic">Acoustic</option>
-          <option value="Vocal Boost">Vocal Boost</option>
-          <option value="Bass Boost">Bass Boost</option>
-          <option value="Treble Boost">Treble Boost</option>
-          <option value="Deep House">Deep House</option>
-          <option value="EDM">EDM</option>
-          <option value="R&B">R&B</option>
-          <option value="Dream">Dream</option>
-        </select>
+        <div class="preset-row">
+          <span class="preset-label">Presets</span>
+          <select class="preset-select" id="presetSelect" onchange="applyPreset(this.value)">
+            <option value="Custom">Custom</option>
+            <option value="Flat">Flat</option>
+            <option value="Classical">Classical</option>
+            <option value="Dance">Dance</option>
+            <option value="Folk">Folk</option>
+            <option value="Heavy Metal">Heavy Metal</option>
+            <option value="Hip Hop">Hip Hop</option>
+            <option value="Jazz">Jazz</option>
+            <option value="Pop">Pop</option>
+            <option value="Rock">Rock</option>
+            <option value="Acoustic">Acoustic</option>
+            <option value="Vocal Boost">Vocal Boost</option>
+            <option value="Bass Boost">Bass Boost</option>
+            <option value="Treble Boost">Treble Boost</option>
+            <option value="Deep House">Deep House</option>
+            <option value="EDM">EDM</option>
+            <option value="R&B">R&B</option>
+            <option value="Dream">Dream</option>
+          </select>
+        </div>
       </div>
     </div>
 
-    <!-- 3 Circular Arc Knobs -->
-    <div class="knobs-grid">
+    <div class="knobs-grid" id="knobsGrid">
       <div class="knob-card neu-out">
         <div class="knob-svg-wrap" id="knobBass" data-key="bass">
           <svg viewBox="0 0 100 72" width="84" height="64"></svg>
@@ -536,8 +572,7 @@
       </div>
     </div>
 
-    <!-- Volume Slider -->
-    <div class="card neu-out">
+    <div class="card neu-out" id="volCard">
       <div class="vol-head">
         <span>Volume</span>
         <span id="volPctLabel" style="color:var(--eq-rose);">100%</span>
@@ -549,13 +584,13 @@
   </div>
 </div>
 
-<!-- BOTTOM DOCK (Party & EQ icons stay down here) -->
+<!-- BOTTOM DOCK: Player -> Songs -> Party -> EQ -> YouTube -->
 <div class="dock neu-out">
   <button class="dock-btn active" id="dock0" onclick="goToPage(0)"><span class="ico">🎵</span><span>Player</span></button>
   <button class="dock-btn" id="dock1" onclick="goToPage(1)"><span class="ico">📂</span><span>Songs</span></button>
-  <button class="dock-btn" id="dock2" onclick="goToPage(2)"><span class="ico">▶</span><span>YouTube</span></button>
   <button class="dock-btn" id="dock3" onclick="goToPage(3)"><span class="ico">📡</span><span>Party</span></button>
   <button class="dock-btn" id="dock4" onclick="goToPage(4)"><span class="ico">🎚</span><span>EQ</span></button>
+  <button class="dock-btn" id="dock2" onclick="goToPage(2)"><span class="ico">▶</span><span>YouTube</span></button>
 </div>
 
 <audio id="audioPlayer" crossorigin="anonymous"></audio>
@@ -563,8 +598,12 @@
 <script>
   const audio = document.getElementById('audioPlayer');
   let allTracks = [];
-  let selectedFolder = 'ALL';
+  let activeQueue = [];
+  let selectedFolder = '';
   let currentIndex = -1;
+  let currentPage = 0;
+  let lastBackPressTime = 0;
+
   let isPlaying = false;
   let currentMode = 'local';
   let currentYtTitle = 'YouTube Online';
@@ -575,6 +614,73 @@
   let joinPollTimer = null;
   let lastHostPushTime = 0;
   let lastJoinUri = '';
+
+  // ================= 7 DIAL THEMES (INCLUDING HACKER MATRIX) =================
+  const DIAL_THEMES = [
+    { name: 'Hacker Matrix',  color: '#00e676', hacker: true,  ring: false },
+    { name: 'Cyber Cyan',     color: '#00e5ff', hacker: false, ring: true  },
+    { name: 'Crimson Bass',   color: '#ff3b5c', hacker: false, ring: true  },
+    { name: 'Purple Galaxy',  color: '#b388ff', hacker: false, ring: true  },
+    { name: 'Golden Vinyl',   color: '#ffab00', hacker: false, ring: true  },
+    { name: 'Emerald Pulse',  color: '#1de9b6', hacker: false, ring: true  },
+    { name: 'Sunset Fire',    color: '#ff6b35', hacker: false, ring: true  }
+  ];
+  let dialThemeIdx = parseInt(localStorage.getItem('hk_dial_theme') || '0', 10) % DIAL_THEMES.length;
+
+  // Hacker Matrix Code Animation
+  const hCanvas = document.getElementById('hackerCanvas');
+  const hCtx = hCanvas.getContext('2d');
+  const hCols = 18;
+  const hDrops = Array(hCols).fill(1);
+  const hChars = '01HK$#@%<>/{}[]01';
+
+  setInterval(() => {
+    const theme = DIAL_THEMES[dialThemeIdx];
+    if (!theme.hacker) return;
+    hCtx.fillStyle = isPlaying ? 'rgba(10, 14, 18, 0.22)' : 'rgba(10, 14, 18, 0.35)';
+    hCtx.fillRect(0, 0, hCanvas.width, hCanvas.height);
+    hCtx.fillStyle = isPlaying ? '#00ff66' : 'rgba(0, 230, 118, 0.35)';
+    hCtx.font = 'bold 12px monospace';
+    for (let i = 0; i < hDrops.length; i++) {
+      const ch = hChars[Math.floor(Math.random() * hChars.length)];
+      hCtx.fillText(ch, i * 12, hDrops[i] * 13);
+      if (isPlaying) {
+        if (hDrops[i] * 13 > hCanvas.height && Math.random() > 0.92) hDrops[i] = 0;
+        hDrops[i]++;
+      }
+    }
+  }, 65);
+
+  function applyDialTheme() {
+    const t = DIAL_THEMES[dialThemeIdx];
+    document.documentElement.style.setProperty('--dial-color', t.color);
+    document.getElementById('dialThemeTag').textContent = t.name + ' • TAP TO CHANGE';
+    hCanvas.style.display = t.hacker ? 'block' : 'none';
+    document.getElementById('dialRing').style.display = t.ring ? 'block' : 'none';
+    localStorage.setItem('hk_dial_theme', dialThemeIdx);
+  }
+  function cycleDialTheme() {
+    dialThemeIdx = (dialThemeIdx + 1) % DIAL_THEMES.length;
+    applyDialTheme();
+  }
+  applyDialTheme();
+
+  // ================= 1-STEP BACK BUTTON HANDLER =================
+  window.handleBackPress = function() {
+    if (document.getElementById('sideDrawer').classList.contains('open')) {
+      closeDrawer(); return;
+    }
+    if (currentPage !== 0) {
+      goToPage(0); return;
+    }
+    const now = Date.now();
+    if (now - lastBackPressTime < 2000) {
+      if (window.HKBridge && HKBridge.exitApp) HKBridge.exitApp();
+    } else {
+      lastBackPressTime = now;
+      if (window.HKBridge && HKBridge.showToast) HKBridge.showToast('Exit karne ke liye ek baar aur Back dabayein');
+    }
+  };
 
   // ================= DARK / LIGHT THEME =================
   function applyTheme(mode) {
@@ -610,42 +716,49 @@
   }
 
   window.goToPage = function(idx) {
-    if (partyRole === 'join' && idx === 2) {
-      alert('YouTube sirf Host Admin chala sakta hai.');
-      return;
-    }
+    if (partyRole === 'join' && idx === 2) { alert('YouTube sirf Host Admin chala sakta hai.'); return; }
+    currentPage = idx;
     document.querySelectorAll('.page').forEach((p, i) => p.classList.toggle('active', i === idx));
-    document.querySelectorAll('.dock-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
     for (let i = 0; i <= 4; i++) {
+      const d = document.getElementById('dock' + i);
+      if (d) d.classList.toggle('active', i === idx);
       const el = document.getElementById('drw' + i);
       if (el) el.classList.toggle('active', i === idx);
     }
     if (window.HKBridge && HKBridge.setYouTubeVisible) HKBridge.setYouTubeVisible(idx === 2, '');
   };
 
-  // ================= FOLDERS & SONGS =================
+  // ================= FOLDER PLAYLISTS =================
   window.loadDeviceTracks = function(tracks) {
     allTracks = Array.isArray(tracks) ? tracks : [];
+    const folders = getFolderList();
+    if (!selectedFolder || !folders.includes(selectedFolder)) {
+      selectedFolder = folders.length > 0 ? folders[0] : '';
+    }
+    if (activeQueue.length === 0 && selectedFolder) activeQueue = getTracksByFolder(selectedFolder);
     renderFolders();
     renderTrackList();
   };
 
+  function getFolderList() {
+    const set = new Set();
+    allTracks.forEach(t => set.add(t.folder || 'Internal Storage'));
+    return Array.from(set).sort();
+  }
+  function getTracksByFolder(folderName) {
+    return allTracks.filter(t => (t.folder || 'Internal Storage') === folderName);
+  }
+
   function renderFolders() {
     const strip = document.getElementById('folderStrip');
     const counts = {};
-    allTracks.forEach(t => {
-      const f = t.folder || 'Internal Storage';
-      counts[f] = (counts[f] || 0) + 1;
-    });
+    allTracks.forEach(t => { const f = t.folder || 'Internal Storage'; counts[f] = (counts[f] || 0) + 1; });
     const folders = Object.keys(counts).sort();
     strip.innerHTML = '';
-
-    const allChip = document.createElement('div');
-    allChip.className = 'folder-chip neu-out' + (selectedFolder === 'ALL' ? ' active' : '');
-    allChip.textContent = `All Songs (${allTracks.length})`;
-    allChip.onclick = () => { selectedFolder = 'ALL'; renderFolders(); renderTrackList(); };
-    strip.appendChild(allChip);
-
+    if (folders.length === 0) {
+      strip.innerHTML = '<div class="sub-text">Koi audio folder nahi mila. Scan dabayein.</div>';
+      return;
+    }
     folders.forEach(f => {
       const chip = document.createElement('div');
       chip.className = 'folder-chip neu-out' + (selectedFolder === f ? ' active' : '');
@@ -659,16 +772,19 @@
     const q = (document.getElementById('searchInput').value || '').toLowerCase();
     const list = document.getElementById('trackList');
     list.innerHTML = '';
-    allTracks.forEach((t, idx) => {
-      const f = t.folder || 'Internal Storage';
-      if (selectedFolder !== 'ALL' && f !== selectedFolder) return;
-      if (q && !t.title.toLowerCase().includes(q) && !t.artist.toLowerCase().includes(q) && !f.toLowerCase().includes(q)) return;
+    if (!selectedFolder) return;
+    const folderTracks = getTracksByFolder(selectedFolder);
+    const currentUri = (currentIndex >= 0 && activeQueue[currentIndex]) ? activeQueue[currentIndex].uri : '';
+
+    folderTracks.forEach((t, idxInFolder) => {
+      if (q && !t.title.toLowerCase().includes(q) && !t.artist.toLowerCase().includes(q)) return;
       const div = document.createElement('div');
-      div.className = 'track-item neu-out' + (idx === currentIndex ? ' active' : '');
-      div.innerHTML = `<div class="t-info"><div class="t-name">${escHtml(t.title)}</div><div class="t-sub">${escHtml(t.artist)} • 📁 ${escHtml(f)}</div></div><div style="color:var(--accent);">▶</div>`;
+      div.className = 'track-item neu-out' + (t.uri === currentUri ? ' active' : '');
+      div.innerHTML = `<div class="t-info"><div class="t-name">${escHtml(t.title)}</div><div class="t-sub">${escHtml(t.artist)} • 📁 ${escHtml(selectedFolder)}</div></div><div style="color:var(--accent);">▶</div>`;
       div.onclick = () => {
         if (partyRole === 'join') { alert('Admin Mode Locked: Sirf Host gaana badal sakta hai.'); return; }
-        playTrack(idx);
+        activeQueue = folderTracks;
+        playTrack(idxInFolder);
         goToPage(0);
       };
       list.appendChild(div);
@@ -676,18 +792,16 @@
   }
 
   function playTrack(idx) {
-    if (idx < 0 || idx >= allTracks.length) return;
-    currentIndex = idx;
-    currentMode = 'local';
-    trackCounter++;
-    const t = allTracks[idx];
+    if (idx < 0 || idx >= activeQueue.length) return;
+    currentIndex = idx; currentMode = 'local'; trackCounter++;
+    const t = activeQueue[idx];
     if (window.HKBridge && HKBridge.controlYouTube) HKBridge.controlYouTube('pause');
 
     audio.src = t.uri;
     audio.play().catch(() => {});
     isPlaying = true;
     document.getElementById('songPct').textContent = '0%';
-    updatePlayerUI(t.title, t.artist, t.art);
+    updatePlayerUI(t.title, `${t.artist} • 📁 ${t.folder || 'Playlist'}`, t.art);
     renderTrackList();
     pushHostState();
     if (window.HKBridge && HKBridge.updateNotification) HKBridge.updateNotification(t.title, t.artist, true);
@@ -696,7 +810,9 @@
   function updatePlayerUI(title, artist, artUrl) {
     document.getElementById('nowTitle').textContent = title || 'HK Music Pro';
     document.getElementById('nowArtist').textContent = artist || 'Ready';
-    document.getElementById('playBtn').textContent = isPlaying ? '⏸' : '▶';
+    document.getElementById('playSvg').innerHTML = isPlaying
+      ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
+      : '<path d="M8 5v14l11-7z"/>';
     document.getElementById('playerDial').classList.toggle('playing', isPlaying);
 
     const img = document.getElementById('albumArtImg');
@@ -717,23 +833,22 @@
       pushHostState();
       return;
     }
-    if (currentIndex === -1 && allTracks.length > 0) { playTrack(0); return; }
+    if (currentIndex === -1 && activeQueue.length > 0) { playTrack(0); return; }
     if (audio.paused) { audio.play().catch(() => {}); isPlaying = true; }
     else { audio.pause(); isPlaying = false; }
-    const t = allTracks[currentIndex];
-    updatePlayerUI(t ? t.title : 'HK Music', t ? t.artist : '', t ? t.art : '');
+    const t = activeQueue[currentIndex];
+    updatePlayerUI(t ? t.title : 'HK Music', t ? `${t.artist} • 📁 ${t.folder || 'Playlist'}` : '', t ? t.art : '');
     pushHostState();
     if (window.HKBridge && HKBridge.updateNotification && t) HKBridge.updateNotification(t.title, t.artist, isPlaying);
   };
 
   window.hkNext = function() {
-    if (partyRole === 'join' || allTracks.length === 0) return;
-    playTrack((currentIndex + 1) % allTracks.length);
+    if (partyRole === 'join' || activeQueue.length === 0) return;
+    playTrack((currentIndex + 1) % activeQueue.length);
   };
-
   window.hkPrev = function() {
-    if (partyRole === 'join' || allTracks.length === 0) return;
-    playTrack((currentIndex - 1 + allTracks.length) % allTracks.length);
+    if (partyRole === 'join' || activeQueue.length === 0) return;
+    playTrack((currentIndex - 1 + activeQueue.length) % activeQueue.length);
   };
 
   audio.ontimeupdate = () => {
@@ -763,26 +878,21 @@
 
   window.onYtTrackInfo = function(title, url) {
     if (partyRole === 'join') return;
-    currentMode = 'youtube';
-    currentYtTitle = title || 'YouTube Online';
-    isPlaying = true;
+    currentMode = 'youtube'; currentYtTitle = title || 'YouTube Online'; isPlaying = true;
     if (!audio.paused) audio.pause();
     updatePlayerUI(currentYtTitle, 'YouTube • Live Audio', '');
     pushHostState();
   };
-
   window.onExternalTrack = function(title, artist) {
     if (partyRole === 'host' && currentMode === 'youtube') {
-      currentYtTitle = title;
-      updatePlayerUI(title, artist, '');
-      pushHostState();
+      currentYtTitle = title; updatePlayerUI(title, artist, ''); pushHostState();
     }
   };
 
   // ================= PARTY MODE =================
   function pushHostState() {
     if (partyRole !== 'host' || !window.HKBridge || !HKBridge.syncHostState) return;
-    const t = allTracks[currentIndex];
+    const t = activeQueue[currentIndex];
     const udpLive = (HKBridge.isUdpLiveSupported && HKBridge.isUdpLiveSupported());
     const state = {
       mode: currentMode, playing: isPlaying, trackId: trackCounter, udpLive: !!udpLive,
@@ -797,18 +907,14 @@
   function toggleHostMode() {
     if (partyRole === 'host') { stopHostMode(); return; }
     if (partyRole === 'join') leaveParty();
-
     if (window.HKBridge && HKBridge.isHotspotOn && !HKBridge.isHotspotOn()) {
-      document.getElementById('hotspotWarn').style.display = 'block';
-      return;
+      document.getElementById('hotspotWarn').style.display = 'block'; return;
     }
     document.getElementById('hotspotWarn').style.display = 'none';
 
     partyRole = 'host';
     if (window.HKBridge) {
-      HKBridge.setHostActive(true);
-      HKBridge.setPartyRole('host');
-      HKBridge.startLiveAudioShare();
+      HKBridge.setHostActive(true); HKBridge.setPartyRole('host'); HKBridge.startLiveAudioShare();
       const ip = HKBridge.getHostIp();
       const myName = document.getElementById('userNameInput').value.trim() || 'HK User';
       document.getElementById('hostIpLabel').textContent = `ADMIN: ${myName} (${ip})`;
@@ -824,11 +930,7 @@
 
   function stopHostMode() {
     partyRole = 'idle';
-    if (window.HKBridge) {
-      HKBridge.setHostActive(false);
-      HKBridge.setPartyRole('idle');
-      HKBridge.stopLiveAudioShare();
-    }
+    if (window.HKBridge) { HKBridge.setHostActive(false); HKBridge.setPartyRole('idle'); HKBridge.stopLiveAudioShare(); }
     document.getElementById('hostQrBox').style.display = 'none';
     document.getElementById('hostToggleBtn').textContent = 'START HOST';
     document.getElementById('adminListCard').style.display = 'none';
@@ -847,14 +949,12 @@
     partyRole = 'join'; joinHostIp = ip; lastJoinUri = '';
     if (!audio.paused) audio.pause();
     if (window.HKBridge) { HKBridge.setPartyRole('join'); HKBridge.startUdpAudioReceiver(ip); }
-
     document.getElementById('playerControls').classList.add('locked');
     document.getElementById('scanQrBtn').style.display = 'none';
     document.getElementById('leaveJoinBtn').style.display = 'block';
     document.getElementById('joinStatusText').style.display = 'block';
     document.getElementById('joinStatusText').textContent = 'Connected to Host: ' + ip;
     setRoleBadge('JOINED • ADMIN LOCKED');
-
     if (joinPollTimer) clearInterval(joinPollTimer);
     joinPollTimer = setInterval(pollHostState, 900);
     pollHostState();
@@ -933,7 +1033,7 @@
     }
   }, 1500);
 
-  // ================= PRO 10-BAND EQUALIZER + KNOBS =================
+  // ================= PRO 10-BAND EQUALIZER + STRICT OFF LOCK =================
   const PRESETS = {
     'Flat':         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     'Classical':    [0, 0, 0, 0, 0, 0, -4, -4, -4, -6],
@@ -963,14 +1063,24 @@
   };
   let activeBand = -1;
 
+  function applyEqLockUI() {
+    document.getElementById('eqMasterToggle').classList.toggle('on', eqMasterOn);
+    document.getElementById('eqMainArea').classList.toggle('eq-locked', !eqMasterOn);
+    document.getElementById('knobsGrid').classList.toggle('eq-locked', !eqMasterOn);
+    document.getElementById('volCard').classList.toggle('eq-locked', !eqMasterOn);
+    document.getElementById('presetSelect').disabled = !eqMasterOn;
+    document.getElementById('volSlider').disabled = !eqMasterOn;
+  }
+
   function toggleMasterEq() {
     eqMasterOn = !eqMasterOn;
-    document.getElementById('eqMasterToggle').classList.toggle('on', eqMasterOn);
+    applyEqLockUI();
     if (window.HKBridge && HKBridge.setEqEnabled) HKBridge.setEqEnabled(eqMasterOn);
-    syncNativeEq();
+    if (eqMasterOn) syncNativeEq();
   }
 
   function applyPreset(name) {
+    if (!eqMasterOn) return;
     if (PRESETS[name]) {
       eqBands = [...PRESETS[name]];
       renderEqGraph();
@@ -983,14 +1093,13 @@
     dbRow.innerHTML = eqBands.map(v => `<span>${v >= 0 ? '+' : ''}${v.toFixed(1)}</span>`).join('');
 
     const svg = document.getElementById('eqSvg');
-    const W = 300, H = 175, padTop = 14, padBot = 14;
+    const W = 300, H = 170, padTop = 14, padBot = 14;
     const pts = eqBands.map((v, i) => {
       const x = (i + 0.5) * (W / 10);
       const y = padTop + ((15 - v) / 30) * (H - padTop - padBot);
       return { x, y };
     });
 
-    // Smooth cubic bezier path
     let d = `M ${pts[0].x} ${pts[0].y}`;
     for (let i = 0; i < pts.length - 1; i++) {
       const cpX = (pts[i].x + pts[i + 1].x) / 2;
@@ -1020,9 +1129,9 @@
     `;
   }
 
-  // Interactive Touch/Pointer Drag on 10-Band Graph
   const graphBox = document.getElementById('eqGraphBox');
   function updateBandFromPointer(e) {
+    if (!eqMasterOn) return;
     const rect = graphBox.getBoundingClientRect();
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
     const clientY = e.touches ? e.touches[0].clientY : e.clientY;
@@ -1034,11 +1143,10 @@
     renderEqGraph();
     syncNativeEq();
   }
-  graphBox.addEventListener('pointerdown', (e) => { activeBand = 1; graphBox.setPointerCapture(e.pointerId); updateBandFromPointer(e); });
-  graphBox.addEventListener('pointermove', (e) => { if (activeBand !== -1) updateBandFromPointer(e); });
+  graphBox.addEventListener('pointerdown', (e) => { if (!eqMasterOn) return; activeBand = 1; graphBox.setPointerCapture(e.pointerId); updateBandFromPointer(e); });
+  graphBox.addEventListener('pointermove', (e) => { if (eqMasterOn && activeBand !== -1) updateBandFromPointer(e); });
   graphBox.addEventListener('pointerup', () => { activeBand = -1; });
 
-  // Circular Arc Knobs
   function renderKnob(key) {
     const idMap = { bass: 'knobBass', loud: 'knobLoud', virt: 'knobVirt' };
     const pctMap = { bass: 'pctBass', loud: 'pctLoud', virt: 'pctVirt' };
@@ -1048,8 +1156,8 @@
     document.getElementById(pctMap[key]).textContent = st.val + '%';
 
     const cx = 50, cy = 54, r = 36;
-    const startAngle = Math.PI; // 180 deg (left)
-    const endAngle = 2 * Math.PI; // 360 deg (right)
+    const startAngle = Math.PI;
+    const endAngle = 2 * Math.PI;
     const curAngle = startAngle + (st.val / 100) * Math.PI;
 
     const sx = cx + r * Math.cos(startAngle), sy = cy + r * Math.sin(startAngle);
@@ -1069,6 +1177,7 @@
     const el = document.getElementById(idMap[key]);
     let dragging = false;
     function moveKnob(e) {
+      if (!eqMasterOn || !effects[key].on) return;
       const rect = el.getBoundingClientRect();
       const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
       const pct = Math.round(Math.min(100, Math.max(0, (x / rect.width) * 100)));
@@ -1076,13 +1185,17 @@
       renderKnob(key);
       syncNativeEq();
     }
-    el.addEventListener('pointerdown', (e) => { dragging = true; el.setPointerCapture(e.pointerId); moveKnob(e); });
-    el.addEventListener('pointermove', (e) => { if (dragging) moveKnob(e); });
+    el.addEventListener('pointerdown', (e) => {
+      if (!eqMasterOn || !effects[key].on) return;
+      dragging = true; el.setPointerCapture(e.pointerId); moveKnob(e);
+    });
+    el.addEventListener('pointermove', (e) => { if (dragging && eqMasterOn && effects[key].on) moveKnob(e); });
     el.addEventListener('pointerup', () => { dragging = false; });
     renderKnob(key);
   });
 
   function toggleEffect(key) {
+    if (!eqMasterOn) return;
     const togMap = { bass: 'togBass', loud: 'togLoud', virt: 'togVirt' };
     effects[key].on = !effects[key].on;
     document.getElementById(togMap[key]).classList.toggle('on', effects[key].on);
@@ -1091,6 +1204,7 @@
   }
 
   function updateVolume(val) {
+    if (!eqMasterOn) return;
     document.getElementById('volPctLabel').textContent = val + '%';
     audio.volume = Math.min(1, Math.max(0, val / 100));
   }
@@ -1104,6 +1218,7 @@
     HKBridge.applyNativeEq(Math.min(12, Math.max(-12, bassAvg)), Math.min(12, Math.max(-12, midAvg)), Math.min(12, Math.max(-12, trebAvg)), boostPct);
   }
 
+  applyEqLockUI();
   renderEqGraph();
 
   function fmtTime(sec) {
