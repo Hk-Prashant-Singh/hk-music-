@@ -14,6 +14,7 @@ import android.media.AudioRecord;
 import android.media.audiofx.BassBoost;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.LoudnessEnhancer;
+import android.media.audiofx.Virtualizer;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
@@ -52,10 +53,11 @@ public class MainActivity extends Activity {
     private PartyServer partyServer;
     private PowerManager.WakeLock wakeLock;
 
-    // Native Android System EQ
+    // Native Android System EQ + Bass + Loudness + 3D Virtualizer
     private Equalizer nativeEq;
     private BassBoost nativeBass;
     private LoudnessEnhancer nativeLoudness;
+    private Virtualizer nativeVirtualizer;
     private boolean eqEnabled = true;
 
     // Live Speaker Audio Capture (MediaProjection)
@@ -117,6 +119,10 @@ public class MainActivity extends Activity {
                 nativeLoudness = new LoudnessEnhancer(0);
                 nativeLoudness.setEnabled(eqEnabled);
             }
+        } catch (Exception ignored) {}
+        try {
+            nativeVirtualizer = new Virtualizer(0, 0);
+            nativeVirtualizer.setEnabled(eqEnabled);
         } catch (Exception ignored) {}
     }
 
@@ -292,6 +298,14 @@ public class MainActivity extends Activity {
         stopLiveAudioCapture();
         this.mediaProjection = projection;
         try {
+            // Required on Android 14/15/16 before starting capture
+            projection.registerCallback(new MediaProjection.Callback() {
+                @Override
+                public void onStop() {
+                    stopLiveAudioCapture();
+                }
+            }, new Handler(Looper.getMainLooper()));
+
             AudioPlaybackCaptureConfiguration config = new AudioPlaybackCaptureConfiguration.Builder(projection)
                     .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
                     .addMatchingUsage(AudioAttributes.USAGE_GAME)
@@ -427,6 +441,7 @@ public class MainActivity extends Activity {
             try { if (nativeEq != null) nativeEq.setEnabled(enabled); } catch (Exception ignored) {}
             try { if (nativeBass != null) nativeBass.setEnabled(enabled); } catch (Exception ignored) {}
             try { if (nativeLoudness != null) nativeLoudness.setEnabled(enabled); } catch (Exception ignored) {}
+            try { if (nativeVirtualizer != null) nativeVirtualizer.setEnabled(enabled); } catch (Exception ignored) {}
         }
 
         @JavascriptInterface
@@ -444,12 +459,23 @@ public class MainActivity extends Activity {
                     }
                 }
                 if (nativeBass != null) {
-                    short strength = (short) Math.max(0, Math.min(1000, (bassDb + 12) * 35));
+                    short strength = (short) Math.max(0, Math.min(1000, (bassDb + 12) * 42));
                     nativeBass.setStrength(strength);
                 }
                 if (nativeLoudness != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-                    int gainMb = Math.max(0, (boostPct - 100) * 10);
+                    int gainMb = Math.max(0, Math.min(1500, (boostPct - 100) * 15));
                     nativeLoudness.setTargetGain(gainMb);
+                }
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public void applyVirtualizer(int pct) {
+            if (!eqEnabled) return;
+            try {
+                if (nativeVirtualizer != null) {
+                    short strength = (short) Math.max(0, Math.min(1000, pct * 10));
+                    nativeVirtualizer.setStrength(strength);
                 }
             } catch (Exception ignored) {}
         }
@@ -660,6 +686,7 @@ public class MainActivity extends Activity {
         try { if (nativeEq != null) nativeEq.release(); } catch (Exception ignored) {}
         try { if (nativeBass != null) nativeBass.release(); } catch (Exception ignored) {}
         try { if (nativeLoudness != null) nativeLoudness.release(); } catch (Exception ignored) {}
+        try { if (nativeVirtualizer != null) nativeVirtualizer.release(); } catch (Exception ignored) {}
         try { if (wakeLock != null && wakeLock.isHeld()) wakeLock.release(); } catch (Exception ignored) {}
         try { unregisterReceiver(ytReceiver); } catch (Exception ignored) {}
         try { unregisterReceiver(mediaCmdReceiver); } catch (Exception ignored) {}
